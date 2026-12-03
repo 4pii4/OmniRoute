@@ -810,6 +810,43 @@ export class DefaultExecutor extends BaseExecutor {
       delete withoutClientMetadata.client_metadata;
       withDefaults = withoutClientMetadata;
     }
+    // magpie#7216: Mistral routes chat-completion billing by the presence of
+    // `metadata.call_source` in the request body. Requests carrying that key
+    // (any value — Mistral's own Vibe CLI/app always send
+    // `call_source: "vibe_code"`) bill against the Vibe subscription budget
+    // (vibe_budget); requests without it bill against the small developer
+    // api_budget and fail with 402 billing_api_budget_exhausted once that
+    // wallet is drained, even when the subscription has plenty of quota left.
+    // Third-party gateways don't send the field, so subscription keys 402
+    // through them. Inject `call_source: "vibe_code"` (preserving any metadata
+    // the client already set, and never overwriting an existing call_source)
+    // so subscription-account keys keep working through OmniRoute. Keys on
+    // payg/free plans are unaffected — the extra metadata key is ignored by
+    // the standard API path.
+    if (
+      this.provider === "mistral" &&
+      withDefaults &&
+      typeof withDefaults === "object" &&
+      !Array.isArray(withDefaults) &&
+      // Chat-completions bodies only (the billing route from magpie#7216):
+      // Mistral's /v1/responses models (e.g. leanstral) take a different
+      // wire shape where an injected `metadata` object may be extra_forbidden.
+      Array.isArray((withDefaults as Record<string, unknown>).messages)
+    ) {
+      const record = withDefaults as Record<string, unknown>;
+      const existingMetadata =
+        record.metadata &&
+        typeof record.metadata === "object" &&
+        !Array.isArray(record.metadata)
+          ? (record.metadata as Record<string, unknown>)
+          : {};
+      if (existingMetadata.call_source === undefined) {
+        withDefaults = {
+          ...record,
+          metadata: { ...existingMetadata, call_source: "vibe_code" },
+        };
+      }
+    }
     // Nous Research inference gateway (portal.nousresearch.com) requires a top-level
     // `tags` array containing at least a `user=` item on raw API-key requests (#11861).
     // Without `tags`, upstream returns 400 "missing tags".
