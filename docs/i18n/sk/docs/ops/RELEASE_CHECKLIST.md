@@ -4,12 +4,9 @@
 
 ---
 
-> **Posledná aktualizácia:** 2026-08-28 — v3.8.51
-> Zjednodušený proces vydávania, ktorý využíva zručnosti Claude Code na automatizáciu.
+> Zjednodušený tok uvoľňovania, ktorý využíva zručnosti Claude Code pre automatizáciu.
 >
-> **Udržiavajte frontu/vetvu zelenú medzi vydaniami:** pozrite si [RELEASE_GREEN.md](./RELEASE_GREEN.md)
-> (rodina `/green-prs` + `npm run check:release-green` + `/babysit` + nočné spúšťanie). Pravidelné
-> spúšťanie — a najmä **pred** týmto kontrolným zoznamom — zabezpečí, že PR vydania začne zelený.
+> **Medzi vydaniami ponechajte queue/branch zelenú:** pozri [RELEASE_GREEN.md](./RELEASE_GREEN.md) ( rodina `/green-prs` + `npm run check:release-green` + `/babysit` + za noc). Spustenie tohto pravidelne — a najmä** predtým** tento kontrolný zoznam — robí spustenie PR zeleným.
 
 ## V skratke
 
@@ -41,6 +38,8 @@ npm run test:e2e           # voliteľné, ale odporúčané
 
 **Jednorazové nastavenie (vlastník):** npmjs.com → balík `omniroute` → Nastavenia → _Trusted Publisher_ → GitHub: vlastník `diegosouzapw`, repo `OmniRoute`, pracovný postup `npm-publish.yml` (prostredie: žiadne). Kým to neexistuje, automatický krok zlyhá so `ENEEDAUTH`: opätovné odoslanie so `publish_mode=staged` (nižšie) alebo `direct`.
 
+Odošlite `npm-publish.yml` na kandidáta ref s `dry_run=true`, aby ste overili jeho tarball a nainštalujte maticu bez zverejnenia. Súhrn behu zaznamenáva SHA-256.
+
 ### Postupné publikovanie (na požiadanie — `publish_mode=staged`)
 
 Pracovný postup npm-publish už nezverejňuje priamo: spustí zbalený tarball (`check:pack-boot`) a potom spustí `npm stage publish` — pričom presné bajty sú zaparkované v registri,** nie je možné nainštalovať** kým vlastník neschváli. Ľudská brána 2FA sa presunula k dôkazu AFTER, nie pred ním.
@@ -52,7 +51,7 @@ Pracovný postup npm-publish už nezverejňuje priamo: spustí zbalený tarball 
 3. `npm stage approve <id>` — výzva 2FA IS zverejnenie. `npm stage reject <id>` zahodí.
 4. Sieť po zverejnení: overovateľ po zverejnení (WS1.4 plánu v3.8.49) nainštaluje zverejnenú verziu z verejného registra do čistého kontajnera a spustí ju.
 
-**Núdzové riešenie:** `workflow_dispatch` s `publish_mode=direct` obnoví dedičstvo okamžitého `npm publish` (použite iba v prípade, že sa samotné inscenovanie správa nesprávne; zaznamenajte dôvod).
+**Núdzové riešenie:** `workflow_dispatch` s `publish_mode=direct` obnoví dedičstvo okamžitého `npm publish` (použite iba v prípade, že sa samotné inscenovanie správa nesprávne; zapíšte si prečo).
 
 **Jednorazové kalenie (majiteľ, npmjs.com):** nakonfigurujte dôveryhodného vydavateľa pre `omniroute` v režime iba pre štádium, takže uniknutý token s dlhou životnosťou nemôže `npm publish` priamo odkiaľkoľvek — CI môže iba štádium; iba 2FA vydania vlastníka.
 
@@ -60,7 +59,9 @@ Pracovný postup npm-publish už nezverejňuje priamo: spustí zbalený tarball 
 
 **Docker Hub `latest` (vyžaduje sa pri každom stabilnom zverejnení SemVer ):** pracovný postup `docker-publish` musí označiť** oboje** `X.Y.Z` a keď `should-promote-latest.sh` súhlasí, toto je najvyššia stabilná SemVer, `:latest` s** rovnaký digest** . Po vykonaní úlohy: Hub `latest` digest sa rovná novému SemVer digest a `last_updated` presunutý. Nenechávajte `:latest` na staršej zostave, kým poznámky k vydaniu hovoria o opravách, ktoré existujú iba na git. Rýchle spustenie vytvárania použite `:latest`; GitOps by mal naďalej pripínať `X.Y.Z`. Pozrite si [kanály vydania Docker](../guides/DOCKER_GUIDE.md#release-channels) a #10317.
 
-**Úložisko organizácie Docker Hub (`cheaperinference/omniroute`):** Docker Hub nemôže presúvať úložisko medzi mennými priestormi, takže `diegosouzapw/omniroute` uchováva svoju históriu sťahovania a každé vydanie a úloha `mirror-org-dockerhub` `docker-publish` skopíruje každú vydanú verziu (a `:latest` pri povýšení) zo `ghcr.io/cheaper-inference/omniroute` do organizačného úložiska. Potrebuje tajomstvá `DOCKERHUB_ORG_USERNAME` / `DOCKERHUB_ORG_TOKEN` ; bez nich zostane úloha zelená s upozornením „Docker Hub org mirror skipped“ a ostatné registre sa zverejnia normálne. Ak chcete neskôr zverejniť vydanú verziu, spustite** Akcie → Zrkadliť obrázok Docker do Docker Hub org → Spustiť pracovný postup** s `version=X.Y.Z` (a `promote_latest` pre najvyššiu stabilnú verziu): skopíruje existujúce obrázky, bez prestavby.
+**Úložisko organizácie Docker Hub (`cheaperinference/omniroute`):** Docker Hub nemôže presúvať úložisko medzi mennými priestormi, takže `diegosouzapw/omniroute` uchováva svoju históriu sťahovania a každé vydanie a úloha `mirror-org-dockerhub` `docker-publish` skopíruje každú vydanú verziu (a `:latest` pri povýšení) zo `ghcr.io/cheaper-inference/omniroute` do organizačného úložiska. Potrebuje tajomstvá `DOCKERHUB_ORG_USERNAME` / `DOCKERHUB_ORG_TOKEN` ; bez nich úloha zostane zelená s upozornením „Docker Hub org mirror skipped“ a ostatné registre sa zverejnia normálne. Ak chcete neskôr zverejniť vydanú verziu, spustite** Akcie → Zrkadliť obrázok Docker do Docker Hub org → Spustiť pracovný postup** s `version=X.Y.Z` (a `promote_latest` pre najvyššiu stabilnú verziu): skopíruje existujúce obrázky, bez prestavby. Prehľad Docker centra tohto úložiska je nastavený ručne: API ktorý ho upravuje, odmieta prístupové tokeny organizácie.
+
+Rovnaký pracovný postup tiež skopíruje každé vydanie do staršieho balíka GHCR `ghcr.io/diegosouzapw/omniroute` do 30. 6. 2027, takže inštalácie, ktoré sú k nemu stále pripojené, sa neustále aktualizujú; jeho index nesie popis "presunuté do `ghcr.io/cheaper-inference/omniroute`". Potrebuje tajomstvo `GHCR_LEGACY_TOKEN` (klasický osobný prístupový token `diegosouzapw` s `write:packages`); bez toho táto úloha preskočí s upozornením „Preskočené zrkadlo GHCR “.
 
 ## Zrýchlený režim pre hotfixy (štítok `hotfix`)
 
@@ -102,7 +103,7 @@ automaticky bez akéhokoľvek štítku.
   - Aktualizuje odznaky README.md
 - [ ] Manuálne skontrolujte CHANGELOG.md a v prípade potreby vyčistite správy odovzdania
 - [ ] Uistite sa, že najnovšia sekcia semver v `CHANGELOG.md` sa rovná verzii `package.json`
-- [ ] Ponechajte si `## [Unreleased]` ako prvú sekciu changelogu pre nadchádzajúcu prácu
+- [ ] Ponechajte `## [Unreleased]` ako prvú sekciu changelogu pre nadchádzajúcu prácu
 - [ ] Aktualizácia `docs/openapi.yaml` → `info.version` sa musí rovnať verzii `package.json`
 
 ### Kvalita kódu
@@ -151,7 +152,7 @@ Prerušenie zmien: pridajte pätu `BREAKING CHANGE:` alebo `!` za rozsah (napr. 
 ### Dokumentácia
 
 - [ ] `npm run check:docs-sync` passy (automatické spustenie predbežným potvrdením)
-- [ ] `npm run check:docs-all` passy (dáždnik: docs-sync + docs-counts + env-doc-sync + zastarané verzie + doc-links)
+- [ ] `npm run check:docs-all` prechádza. Jeho poradný znak `check:deprecated-versions` označuje verzie explicitne priradené k OmniRoute (3.6.xa staršie) a ignoruje dátumy.
 - [ ] `npm run check:env-doc-sync` výstupy 0 — kód ↔ `.env.example` ↔ `docs/reference/ENVIRONMENT.md` env zmluva je nedotknutá
 - [ ] `npm run check:doc-links` končí 0 — žiadne nefunkčné interné referencie znižovania po reštrukturalizácii
 - [ ] `docs/architecture/ARCHITECTURE.md` recenzované na storage/runtime drift
@@ -193,13 +194,13 @@ Prerušenie zmien: pridajte pätu `BREAKING CHANGE:` alebo `!` za rozsah (napr. 
 
 ### Desktop (Electron)
 
-Ak sa `electron/` zmenil:
+Ak sa `electron/` zmenilo:
 
 - [ ] `npm run electron:smoke:packaged` prechádza
 - [ ] Zostavy testované aspoň na jeden z `:win`, `:mac`, `:linux`
 - [ ] Platnosť certifikátov na podpis kódu nevypršala (ak sa podpisujete)
 - [ ] Verzia `electron/package.json` sa zhoduje s koreňovým `package.json`
-- [ ] Ukazovateľ kanála automatickej aktualizácie sa aktualizuje pri uvoľnení do `stable`
+- [ ] Ukazovateľ kanála automatickej aktualizácie sa aktualizuje pri vydaní na `stable`
 
 ### Rozloženie zostavy
 
@@ -223,7 +224,7 @@ npm run build:release
   └─ writes dist/BUILD_SHA       (HEAD sentinel)
 ```
 
-NOT spustite `npm run build` nasledované samostatným `npm run build:cli` na nasadenie — použite `npm run build:release`, ktoré vykoná čisté prebudovanie + sentinelu v jednom príkaze.
+Spustite NOT `npm run build` nasledované samostatným `npm run build:cli` na nasadenie — použite `npm run build:release` ktoré vykoná čisté prebudovanie + sentinelu v jednom príkaze.
 
 ### Overenie artefaktov
 
@@ -276,7 +277,7 @@ Nasaďte zručnosti pomocou ľahkého toku rsync — no `npm pack`, no `npm i -g
 Radarové oznámenie je úmyselne spáchané s `active: false`. Aktivácia je samostatnou zmenou po preukázaní každej položky nižšie:
 
 - [ ] Všetky naskladané Radar PRs sú zlúčené a uvoľňovacia špička CI je zelená
-- [ ] Nasadzujte a fajčite trasy radaru OSS, pričom `RADAR_ENABLED` je predvolene stále vypnuté
+- [ ] Nasaďte a potvrďte, že obrazovky radaru sú predvolene viditeľné a synchronizácia informačného kanála zostane nečinná, kým sa neprihlásite
 - [ ] Smoke `GET /planos`, `/termos`, `/privacidade` a `/reembolso` na pomenovanom radarovom hostiteľovi
 - [ ] Operátor záznamu identity/contact/address a vlastníkom schválené právne preskúmanie v súkromnej službe
 - [ ] Cvičenie Stripe Checkout a podpísaný webhook iba v testovacom režime
@@ -284,7 +285,7 @@ Radarové oznámenie je úmyselne spáchané s `active: false`. Aktivácia je sa
 - [ ] Dokážte obnovenie zálohy a jeden kontrolovaný výskum s obmedzeným rozpočtom
 - [ ] Pred prijatím dôkazov o dare schváľte pravidlá kontroly BRL/PIX
 - [ ] Povoľte verejnú platbu iba za predchádzajúcimi bránami a potom aktivujte novú `news.json` ID
-- [ ] Overte, či banner Domov používa lokalizovanú kópiu a nové ID sa znova zobrazí po zrušení staršieho ID
+- [ ] Overte, či banner Domov používa lokalizovanú kópiu a po zrušení staršieho ID sa znova zobrazí nové ID
 
 ## Rýchly test vstavaných služieb (v3.8.4+)
 
@@ -399,17 +400,17 @@ Vyvinutie bump commit je vytvorené pomocou git inštalatérstva (nedotkne sa ž
 gh workflow run preview-artifact.yml -f pr_number=<N>   # or add the `preview-artifact` label
 gh run download <run-id> --name preview-artifact-pr<N>-<sha7> --dir preview
 cd preview && sha256sum -c SHA256SUMS
-gh attestation verify omniroute-*.tgz --repo diegosouzapw/OmniRoute
+gh attestation verify omniroute-*.tgz --repo cheaper-inference/OmniRoute
 npm install -g ./omniroute-*.tgz                          # preview install
 ```
 
-Spustenie vykoná `npm ci`, `npm run build:release`, `npm run check:pack-artifact`, zabalí tarball, spustí `npm run check:pack-boot` (falošné tajomstvá, prechodný dátový adresár), znova sa zabalí a zlyhá, pokiaľ nie je súhrn identický, potom zaznamená `artifact-identity.json` (head SHA, základ SHA, hash lockfile, platforma, oblúk, uzol ABI, zväzok zq a ztarball v úlohe zostavy zásad — `scripts/release/artifact-identity.mjs` Propagácia ukážky znamená inštaláciu tohto tarballu: nikdy ho neprestavujte zo zdroja.
+Spustenie vykoná `npm ci`, `npm run build:release`, `npm run check:pack-artifact`, zabalí tarball, spustí `npm run check:pack-boot` (falošné tajomstvá, prechodný dátový adresár), znova sa zabalí a zlyhá, pokiaľ nie je súhrn identický, potom zaznamená `artifact-identity.json` (hlava SHA, základ SHA, hash lockfile, platforma, oblúk, uzol ABI, zväzok zq a ztarball v úlohe zostavy zásad — `scripts/release/artifact-identity.mjs` Propagácia ukážky znamená inštaláciu tohto tarballu: nikdy ho neprestavujte zo zdroja.
 
 ### Strih (3.9.0, po GO)
 
 1. GO zaznamenané v [LTS_GO_NO_GO.md](./LTS_GO_NO_GO.md).
 2. `npm run release:dry-run-lts-cut -- --from v3.9.0` vytlačí `RESULT: READY`.
-3. Vytvorte vetvy na `origin` ručne pomocou príkazov dry-run vypíše — skript odmieta vložiť do `origin`. Ak chcete znovu použiť skontrolovaný vývojový commit, spustite najprv skúšku `--execute` na tipe 3.9.0 na vašej vidlici; vypíše obe SHAs a je možné vložiť rovnaké potvrdenia:
+3. Vytvorte vetvy na `origin` ručne pomocou príkazov dry-run vypíše — skript odmieta vložiť do `origin`. Ak chcete znovu použiť skontrolovaný vývojový záväzok, spustite najprv skúšku `--execute` na tipe 3.9.0 na vašej vidlici; vypíše obe SHAs a môžu sa vložiť rovnaké potvrdenia:
 
    ```bash
    git push origin <stable-sha>:refs/heads/stable/v3 <develop-sha>:refs/heads/develop

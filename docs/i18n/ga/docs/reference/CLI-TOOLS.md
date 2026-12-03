@@ -4,9 +4,7 @@
 
 ---
 
-Nuashonrú is déanaí: 2026-08-23
-
-Comhtháthaíonn OmniRoute le trí chatagóir uirlisí CLI scaipthe ar thrí leathanach tiomnaithe deais:
+Comhtháthaíonn OmniRoute le trí chatagóir uirlisí CLI scaipthe thar thrí leathanach tiomnaithe ar an deais:
 
 | Leathanach         | Bealach                 | Coincheap                                                                                           | Áireamh        |
 | ------------------ | ----------------------- | --------------------------------------------------------------------------------------------------- | -------------- |

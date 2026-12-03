@@ -307,7 +307,7 @@ CREATE TABLE IF NOT EXISTS proxy_registry (
 1. **Faylni generator bilan yarating** : `npm run db:new-migration -- <description>` (masalan, `npm run db:new-migration -- add combo priority`). U joriy UTC vaqti va sharh sarlavhasi bilan `src/lib/db/migrations/<YYYYMMDDHHMMSS>_<description>.sql` yozadi, agar vaqt tamg'asi olinsa, bir soniya oldinga siljiydi va hech qachon faylni qayta yozmaydi. Raqamni qo'lda tanlamang.
 2. **Xavfsiz DDL dan foydalaning** : `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN`
 3. **Ma'lumotlarni ehtiyotkorlik bilan to'ldiring** : mavjud qatorlarni boshqarish uchun `UPDATE ... WHERE ...` foydalaning
-4. **Buyurtma va nomlashni tekshiring** : `npm run test:migrations:fresh` (bo'sh ma'lumotlar bazasidagi barcha migratsiya) va `npm run check:migration-numbering`
+4. **Buyurtma va nomlashni tekshiring** : `npm run test:migrations:fresh` (bo'sh ma'lumotlar bazasidagi barcha migratsiyalar) va `npm run check:migration-numbering`. Husky pre-commit hook faylni `src/lib/db/migrations/` ostida bosqichma-bosqich amalga oshirganda, `check:migration-numbering` o'z-o'zidan ishlaydi, shuning uchun qo'lda tanlangan yoki noto'g'ri tuzilgan nom (masalan `242_x.sql`) xuddi shu CI xabari bilan mahalliy ravishda bajarilmaydi. Ilgak faqat nomlarni, dublikatlarni va muzlatilgan `001`–`241` seriyasini tekshiradi; PR bazasi bilan taqqoslash (o'chirilgan, nomi o'zgartirilgan yoki tartibsiz migratsiya) hali ham CI da ishlaydi
 5. **Nusxada sinov** : ishlab chiqarishda hech qachon sinovdan o'tmagan migratsiyalarni amalga oshirmang
 6. **Koddan yaratilgan jadval ham ko'chirishni talab qiladi** : agar modul jadvalni dangasalik bilan yaratsa (`CREATE TABLE IF NOT EXISTS`, o'z-o'zini davolash yo'li sifatida saqlanadi), migratsiya uni bir xil DDL bilan yaratishi kerak. Aks holda, toza o'rnatish va yangilangan o'rnatish, ushbu kod yo'li ishlaganiga qarab, turli sxemalar bilan yakunlanadi. `tests/unit/db/lazy-table-migration-guard.test.ts` `src/` va `open-sse/` ni skanerlaydi va dangasa `CREATE` da migratsiyasiz ishlamay qoladi (#20557). Misol: `src/lib/db/migrations/20261118120853_compression_run_telemetry.sql`.
 
@@ -320,7 +320,7 @@ UPDATE combos SET priority = 100 WHERE priority IS NULL;
 CREATE INDEX IF NOT EXISTS idx_combos_priority ON combos(priority);
 ```
 
-> **Orqaga mos kelmaydigan o'zgarishlar** (masalan, ustunlarni tushirish) qiyin. OmniRoute migratsiya qo‘llanilgach, NOT — pasaytirishni qo‘llab-quvvatlaydi, sxema o‘zgarishi doimiy bo‘ladi. Shunga ko'ra rejalashtirish.
+> **Orqaga mos kelmaydigan o'zgarishlar** (masalan, ustunlarni tushirish) qiyin. OmniRoute NOT — pasaytirishni qo‘llab-quvvatlaydi, bir marta migratsiya qo‘llanilsa, sxema o‘zgarishi doimiy bo‘ladi. Shunga ko'ra rejalashtirish.
 
 ---
 

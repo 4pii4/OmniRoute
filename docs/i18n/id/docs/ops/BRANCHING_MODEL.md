@@ -53,7 +53,7 @@ Ketika rilis sedang direkonsiliasi, masalah penanda berlabel `release-freeze` di
 Periksa apakah ada pembekuan terbuka sebelum mengasumsikan cabang yang Anda inginkan dapat digabungkan:
 
 ```bash
-gh issue list --repo diegosouzapw/OmniRoute --label release-freeze --state open
+gh issue list --repo cheaper-inference/OmniRoute --label release-freeze --state open
 ```
 
 Mekanisme penggabungan (pemilik `queue` label → Mergify) didokumentasikan dalam [MERGE_TRAIN.md](./MERGE_TRAIN.md).

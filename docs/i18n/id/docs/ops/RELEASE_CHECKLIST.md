@@ -4,12 +4,9 @@
 
 ---
 
-> **Terakhir diperbarui:** 2026-08-28 — v3.8.51
-> Alur rilis yang disederhanakan dengan memanfaatkan skill Claude Code untuk otomatisasi.
+> Alur rilis yang disederhanakan yang memanfaatkan keterampilan Kode Claude untuk otomatisasi.
 >
-> **Jaga agar antrean/cabang tetap hijau di antara rilis:** lihat [RELEASE_GREEN.md](./RELEASE_GREEN.md)
-> (keluarga `/green-prs` + `npm run check:release-green` + `/babysit` + proses setiap malam). Menjalankan
-> ini secara berkala — dan terutama **sebelum** daftar periksa ini — membuat PR rilis dimulai dalam kondisi hijau.
+> **Jaga agar queue/branch tetap hijau di antara rilis:** lihat [RELEASE_GREEN.md](./RELEASE_GREEN.md) ( keluarga `/green-prs` + `npm run check:release-green` + `/babysit` + nightly). Menjalankan ini secara berkala — dan khususnya** sebelum** daftar periksa ini — membuat rilis PR mulai berwarna hijau.
 
 ## Ringkasan
 
@@ -37,9 +34,11 @@ npm run test:e2e           # opsional tetapi disarankan
 
 ## npm Trusted Publishing (default sejak v3.8.51) — dipentaskan berdasarkan permintaan, langsung sebagai fallback
 
-`npm-publish.yml` menerbitkan melalui** npm Penerbitan Tepercaya (OIDC)** secara default: pekerjaan `stage-npm` (dihosting di Github) menukar id-token GitHub dengan kredensial npm yang berumur pendek untuk menjalankannya — tidak ada token npm yang berumur panjang di rahasia repositori, tidak ada perintah 2FA, asal terlampir. Itu adalah sanksi bypass npm karena token yang melewati 2FA sudah dihentikan; itu memulihkan aliran otomatis sepenuhnya yang dimiliki proyek hingga v3.8.48 sambil menjaga jaminan WS1.3 (token yang bocor tidak dapat dipublikasikan sendiri — tidak ada token).
+`npm-publish.yml` menerbitkan melalui** npm Penerbitan Tepercaya (OIDC)** secara default: tugas `stage-npm` (dihosting di Github) menukar id-token GitHub dengan kredensial npm yang berumur pendek untuk proses tersebut — tidak ada token npm yang berumur panjang di rahasia repositori, tidak ada perintah 2FA, asal terlampir. Itu adalah sanksi bypass npm karena token yang melewati 2FA sudah dihentikan; itu memulihkan aliran otomatis sepenuhnya yang dimiliki proyek hingga v3.8.48 sambil menjaga jaminan WS1.3 (token yang bocor tidak dapat dipublikasikan sendiri — tidak ada token).
 
 **Penyiapan satu kali (pemilik):** npmjs.com paket → `omniroute` → Pengaturan → _Penerbit Tepercaya_ → GitHub: pemilik `diegosouzapw`, repo `OmniRoute`, alur kerja `npm-publish.yml` (lingkungan: tidak ada). Sampai hal itu terjadi, langkah otomatis gagal dengan `ENEEDAUTH`: pengiriman ulang dengan `publish_mode=staged` (di bawah) atau `direct`.
+
+Kirimkan `npm-publish.yml` pada calon referensi dengan `dry_run=true` untuk memvalidasi tarballnya dan memasang matriks tanpa memublikasikan. Ringkasan proses mencatat SHA-256.
 
 ### Penerbitan bertahap (atas permintaan — `publish_mode=staged`)
 
@@ -60,7 +59,9 @@ Alur kerja npm-publish tidak lagi dipublikasikan secara langsung: ia mem-boot ta
 
 **Docker Hub `latest` (diperlukan pada setiap penerbitan SemVer stabil):** alur kerja `docker-publish` harus diberi tag** keduanya** `X.Y.Z` dan, jika `should-promote-latest.sh` setuju, ini adalah SemVer stabil tertinggi, `:latest` dengan** intisari yang sama** . Setelah pekerjaan: Intisari `latest` hub sama dengan intisari SemVer baru dan `last_updated` dipindahkan. Jangan tinggalkan `:latest` di versi lama sementara catatan rilis membahas tentang perbaikan yang hanya ada di git. Mulai cepat penulisan gunakan `:latest`; GitOps harus terus menyematkan `X.Y.Z`. Lihat [saluran rilis Docker](../guides/DOCKER_GUIDE.md#release-channels) dan #10317.
 
-**repositori organisasi Docker Hub (`cheaperinference/omniroute`):** Docker Hub tidak dapat memindahkan repositori antar namespace, jadi `diegosouzapw/omniroute` menyimpan riwayat penarikannya dan setiap rilis, dan tugas `mirror-org-dockerhub` dari `docker-publish` menyalin setiap versi yang dirilis (dan `:latest` saat dipromosikan) dari `ghcr.io/cheaper-inference/omniroute` ke repositori organisasi. Dibutuhkan rahasia `DOCKERHUB_ORG_USERNAME` / `DOCKERHUB_ORG_TOKEN` ; tanpa mereka, pekerjaan tetap hijau dengan peringatan "Docker Hub org mirror dilewati" dan pendaftar lainnya menerbitkan secara normal. Untuk menerbitkan versi rilis di sana nanti, jalankan** Tindakan → Cerminkan gambar Docker ke Docker Hub org → Jalankan alur kerja** dengan `version=X.Y.Z` (dan `promote_latest` untuk versi stabil tertinggi): ia menyalin gambar yang ada, tanpa membangun kembali.
+**repositori organisasi Docker Hub (`cheaperinference/omniroute`):** Docker Hub tidak dapat memindahkan repositori antar namespace, jadi `diegosouzapw/omniroute` menyimpan riwayat penarikannya dan setiap rilis, dan tugas `mirror-org-dockerhub` dari `docker-publish` menyalin setiap versi yang dirilis (dan `:latest` saat dipromosikan) dari `ghcr.io/cheaper-inference/omniroute` ke repositori organisasi. Dibutuhkan rahasia `DOCKERHUB_ORG_USERNAME` / `DOCKERHUB_ORG_TOKEN` ; tanpa mereka, pekerjaan tetap hijau dengan peringatan "Docker Hub org mirror dilewati" dan pendaftar lainnya menerbitkan secara normal. Untuk menerbitkan versi rilis di sana nanti, jalankan** Tindakan → Cerminkan gambar Docker ke Docker Hub org → Jalankan alur kerja** dengan `version=X.Y.Z` (dan `promote_latest` untuk versi stabil tertinggi): ia menyalin gambar yang ada, tanpa membangun kembali. Ikhtisar Docker Hub repositori tersebut diatur secara manual: API yang mengeditnya menolak Token Akses Organisasi.
+
+Alur kerja yang sama juga menyalin setiap rilis ke paket GHCR lama `ghcr.io/diegosouzapw/omniroute` hingga 30-06-2027, sehingga instalasi yang masih disematkan padanya terus diperbarui; indeksnya membawa deskripsi "dipindahkan ke `ghcr.io/cheaper-inference/omniroute`". Itu memerlukan rahasia `GHCR_LEGACY_TOKEN` (token akses pribadi klasik `diegosouzapw` dengan `write:packages`); tanpanya pekerjaan itu akan dilewati dengan peringatan "Legacy GHCR mirror skipped".
 
 ## Jalur Cepat Hotfix (label `hotfix`)
 
@@ -151,7 +152,7 @@ Perubahan yang dapat menyebabkan gangguan: tambahkan `BREAKING CHANGE:` footer a
 ### Dokumentasi
 
 - [ ] `npm run check:docs-sync` pass (dijalankan otomatis dengan pra-komit)
-- [ ] `npm run check:docs-all` pass (payung: docs-sync + docs-counts + env-doc-sync + deprecated-versions + doc-links)
+- [ ] `npm run check:docs-all` lolos. `check:deprecated-versions` penasehatnya menandai versi yang secara eksplisit dikaitkan dengan OmniRoute (3.6.x dan sebelumnya) dan mengabaikan tanggal.
 - [ ] `npm run check:env-doc-sync` keluar 0 kode — ↔ `.env.example` ↔ `docs/reference/ENVIRONMENT.md` env kontrak masih utuh
 - [ ] `npm run check:doc-links` keluar 0 — tidak ada referensi penurunan harga internal yang rusak setelah restrukturisasi
 - [ ] `docs/architecture/ARCHITECTURE.md` ditinjau untuk penyimpangan storage/runtime
@@ -223,7 +224,7 @@ npm run build:release
   └─ writes dist/BUILD_SHA       (HEAD sentinel)
 ```
 
-Lakukan NOT run `npm run build` diikuti dengan `npm run build:cli` terpisah untuk penerapan — gunakan `npm run build:release` yang melakukan pembangunan kembali + sentinel secara bersih dalam satu perintah.
+Lakukan NOT run `npm run build` diikuti dengan `npm run build:cli` terpisah untuk penerapan — gunakan `npm run build:release` yang melakukan pembangunan kembali + sentinel dalam satu perintah.
 
 ### Validasi Artefak
 
@@ -276,7 +277,7 @@ Terapkan keterampilan menggunakan aliran rsync ringan — no `npm pack`, no `npm
 Pengumuman Radar sengaja dilakukan dengan `active: false`. Aktivasi adalah perubahan terpisah setelah setiap item di bawah ini dibuktikan:
 
 - [ ] Semua Radar PRs yang ditumpuk digabungkan dan ujung pelepas CI berwarna hijau
-- [ ] Menyebarkan dan menghentikan rute OSS Radar dengan `RADAR_ENABLED` masih nonaktif secara default
+- [ ] Terapkan dan konfirmasikan bahwa layar Radar terlihat secara default dan sinkronisasi umpan tetap diam hingga ikut serta
 - [ ] Asap `GET /planos`, `/termos`, `/privacidade`, dan `/reembolso` pada host Radar bernama
 - [ ] Catat operator identity/contact/address dan tinjauan hukum yang disetujui pemilik di layanan swasta
 - [ ] Latihan Stripe Checkout dan webhook yang ditandatangani hanya dalam mode uji coba
@@ -366,7 +367,7 @@ npm run release:dry-run-lts-cut                       # the real cut: 3.9.0 from
 npm run release:dry-run-lts-cut -- --from <3.9.0-tip> # pin the source commit
 ```
 
-`scripts/release/dry-run-lts-cut.mjs` tidak mengeksekusi apa pun: ia membaca git dan `gh` dan mencetak seluruh urutan — prasyarat (sumber terselesaikan, repositori sumber memiliki riwayat lengkap — klon dangkal tidak dapat mendorong `stable/v3`, pihak penerima menolak paket pada induk pertama yang dicangkokkan, jadi potong dari klon penuh atau `git fetch --unshallow origin` pertama — tag sebelumnya ada, `package.json` adalah versi target, masalah `release-freeze` terbuka, tidak ada masalah `Release branch not green` terbuka pada cabang rilis yang ada — cabang yang tidak ada laporan `?` tidak diketahui, tidak pernah hijau — omni-queue mendaratkan rilis PRs (G11: `config/merge-queue/config.json` valid, `bases` nya mengelola cabang rilis, `mode` `live`, labelnya ada), kumpulan aturan `release/*` masih memblokir penghapusan dan dorongan paksa, dan `stable/v3` dan `develop` belum ada), dua langkah cabang, yang memicu alur kerja tidak aktif dan kondisi `if:` menjadi benar (dan yang tetap terjaga keamanannya oleh variabel repositori atau disematkan ke repositori kanonik), dist-tag yang diharapkan (`latest` → 3.9.0, `next` dan `nightly` kosong) dan rollback. Keluar `0` = `RESULT: READY`, `1` = prasyarat pemblokiran gagal (`✗`), kesalahan penggunaan `2` =. `--advisory <id,...>` menurunkan versi cek menjadi peringatan (`!`) tanpa menyembunyikannya.
+`scripts/release/dry-run-lts-cut.mjs` tidak mengeksekusi apa pun: ia membaca git dan `gh` dan mencetak seluruh urutan — prasyarat (sumber terselesaikan, repositori sumber memiliki riwayat lengkap — klon dangkal tidak dapat mendorong `stable/v3`, pihak penerima menolak paket pada induk pertama yang dicangkokkan, jadi potong dari klon penuh atau `git fetch --unshallow origin` pertama — tag sebelumnya ada, `package.json` adalah versi target, masalah `release-freeze` terbuka, tidak ada masalah `Release branch not green` terbuka pada cabang rilis yang ada — cabang yang tidak ada laporan `?` tidak diketahui, tidak pernah hijau — omni-antrian mendaratkan rilis PRs (G11: `config/merge-queue/config.json` valid, `bases` nya mengelola cabang rilis, `mode` `live`, labelnya ada), kumpulan aturan `release/*` masih memblokir penghapusan dan dorongan paksa, dan `stable/v3` dan `develop` belum ada), dua langkah cabang, yang memicu alur kerja tidak aktif dan kondisi `if:` menjadi benar (dan yang tetap terjaga keamanannya oleh variabel repositori atau disematkan ke repositori kanonik), dist-tag yang diharapkan (`latest` → 3.9.0, `next` dan `nightly` kosong) dan rollback. Keluar `0` = `RESULT: READY`, `1` = prasyarat pemblokiran gagal (`✗`), kesalahan penggunaan `2` =. `--advisory <id,...>` menurunkan versi cek menjadi peringatan (`!`) tanpa menyembunyikannya.
 
 Jalankan proses kering pemotongan sebenarnya saat pembekuan rilis 3.9.0 masih terbuka — cabang dibuat setelah tag dan sebelum Fase 12c menghilangkan pembekuan.
 
@@ -399,7 +400,7 @@ Komitmen pengembangan dikembangkan dibuat dengan pipa git (tidak ada pohon kerja
 gh workflow run preview-artifact.yml -f pr_number=<N>   # or add the `preview-artifact` label
 gh run download <run-id> --name preview-artifact-pr<N>-<sha7> --dir preview
 cd preview && sha256sum -c SHA256SUMS
-gh attestation verify omniroute-*.tgz --repo diegosouzapw/OmniRoute
+gh attestation verify omniroute-*.tgz --repo cheaper-inference/OmniRoute
 npm install -g ./omniroute-*.tgz                          # preview install
 ```
 

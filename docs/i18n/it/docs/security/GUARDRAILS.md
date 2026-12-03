@@ -4,29 +4,27 @@
 
 ---
 
-> **Fonte di verità:** `src/lib/guardrails/`
-> **Ultimo aggiornamento:** 2026-10-17 — v3.8.52 (aggiunta [Copertura e limiti](#coverage-and-limits):
-> quali route e percorsi di risposta raggiungono gli hook, gli header di disabilitazione combinati (#16412), la modalità di blocco delle injection come confine obbligatorio (#16413) e cosa vede una risposta prima della post-call)
+> **Fonte della verità:** `src/lib/guardrails/`
 
-I guardrail applicano controlli di sicurezza, policy e trasformazioni dei contenuti al confine tra OmniRoute e i provider upstream. Ogni guardrail può ispezionare (ed eventualmente rifiutare, trasformare o annotare) i payload delle richieste (`preCall`) e le risposte upstream (`postCall`).
+I guardrail rafforzano la sicurezza, le politiche e le trasformazioni dei contenuti al confine tra OmniRoute e i fornitori a monte. Ogni guardrail può ispezionare (e facoltativamente rifiutare, trasformare o annotare) i payload delle richieste (`preCall`) e le risposte upstream (`postCall`).
 
-Il sistema è **fail-open**: se un guardrail genera un'eccezione durante l'esecuzione, il registro registra l'errore e continua con il guardrail successivo invece di far fallire la richiesta. Il blocco è una decisione esplicita (`block: true`), mai un incidente. L'unica eccezione è una richiesta interrotta: quando il `signal` del chiamante viene annullato, un guardrail che genera un'eccezione rigetta l'esecuzione dell'hook invece di essere saltato.
+Il sistema è** fail-open** : se un guardrail si lancia durante l'esecuzione, il registro registra l'errore e continua con il guardrail successivo anziché fallire la richiesta. Il blocco è una decisione esplicita (`block: true`), mai un incidente. L'unica eccezione è una richiesta interrotta: quando lo `signal` del chiamante viene interrotto, un guardrail lanciante rifiuta la corsa del gancio invece di essere saltato.
 
-Gli hook **non** vengono eseguiti su ogni route né su ogni risposta. Leggere
-[Copertura e limiti](#coverage-and-limits) prima di fare affidamento su un guardrail come controllo di sicurezza.
+I ganci lo fanno** non** eseguito su ogni percorso o ogni risposta. Leggi [Copertura e limiti](#coverage-and-limits) prima di fare affidamento su un guardrail come controllo di sicurezza.
 
 ## Guardrail integrati
 
-Il registro carica automaticamente sei guardrail in ordine di priorità all'importazione (vedi `registry.ts` → `registerDefaultGuardrails()`):
+Il registro carica automaticamente questi guardrail in ordine di priorità al momento dell'importazione (vedi `registry.ts` → `registerDefaultGuardrails()`):
 
-| Priorità | Nome                | Fase(i)        | File                  |
-| -------- | ------------------- | -------------- | --------------------- |
-| `5`      | `vision-bridge`     | `preCall`      | `visionBridge.ts`     |
-| `6`      | `audio-bridge`      | `preCall`      | `audioBridge.ts`      |
-| `7`      | `video-bridge`      | `preCall`      | `videoBridge.ts`      |
-| `10`     | `pii-masker`        | `pre` + `post` | `piiMasker.ts`        |
-| `20`     | `prompt-injection`  | `preCall`      | `promptInjection.ts`  |
-| `95`     | `credential-masker` | `pre` + `post` | `credentialMasker.ts` |
+| Priorità | Nome                | Fase(i)        | File                      |
+| -------- | ------------------- | -------------- | ------------------------- |
+| `1`      | `agent-guard`       | `preCall`      | `agentGuard/guardrail.ts` |
+| `5`      | `vision-bridge`     | `preCall`      | `visionBridge.ts`         |
+| `6`      | `audio-bridge`      | `preCall`      | `audioBridge.ts`          |
+| `7`      | `video-bridge`      | `preCall`      | `videoBridge.ts`          |
+| `10`     | `pii-masker`        | `pre` + `post` | `piiMasker.ts`            |
+| `20`     | `prompt-injection`  | `preCall`      | `promptInjection.ts`      |
+| `95`     | `credential-masker` | `pre` + `post` | `credentialMasker.ts`     |
 
 Vengono eseguiti i numeri con priorità inferiore** Primo** .
 
@@ -47,11 +45,11 @@ Fluire:
 
 #### Selettore modalità (`modalityBridgeVisionMode`)
 
-| Modalità   | Predefinito | Comportamento                                                                                                                                                                                                                                                                                                                           |
-| ---------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `auto`     | ✔           | Euristica legacy, non modificata (#6640/#7204): i modelli non combinati/`auto/` reindirizzano al modello di visione migliore a meno che il modello originale non abbia già credenziali utilizzabili (quindi descrivere); gli obiettivi combinati descrivono sempre.                                                                     |
-| `describe` |             | Descrivi sempre — il blocco del reindirizzamento viene saltato completamente; risponde sempre il modello scelto dall'utente.                                                                                                                                                                                                            |
-| `reroute`  |             | Reindirizzamento forzato: la guardia del modello con credenziali viene aggirata. Il reindirizzamento-** bersaglio** la guardia delle credenziali applica ancora — quando non esiste un target di visione utilizzabile, il bridge si blocca con un errore chiaro anziché descrivere o inviare immagini grezze a un target di solo testo. |
+| Modalità   | Predefinito | Comportamento                                                                                                                                                                                                                                                                                                                                                |
+| ---------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `auto`     | ✔           | Euristica legacy, non modificata (#6640/#7204): i modelli non combinati/`auto/` reindirizzano al modello di visione migliore a meno che il modello originale non abbia già credenziali utilizzabili (quindi descrivere); gli obiettivi combinati descrivono sempre.                                                                                          |
+| `describe` |             | Descrivi sempre — il blocco del reindirizzamento viene saltato completamente; risponde sempre il modello scelto dall'utente.                                                                                                                                                                                                                                 |
+| `reroute`  |             | Reindirizzamento forzato: la protezione del modello di mantenimento delle credenziali viene aggirata. Il reindirizzamento-** bersaglio** la guardia delle credenziali applica ancora — quando non esiste un target di visione utilizzabile, il bridge si blocca con un errore chiaro anziché descrivere o inviare immagini grezze a un target di solo testo. |
 
 Cortocircuito nelle modalità forzate** Prima** l'euristica automatica viene eseguita; Il comportamento `auto` è identico in byte al guardrail pre-PR-1.
 
@@ -59,13 +57,13 @@ Cortocircuito nelle modalità forzate** Prima** l'euristica automatica viene ese
 
 Quando la chiave API del chiamante limita `allowedConnections`, quote pool (`allowedQuotas`) o modelli (`allowedModels` / `blockedModels` / `modelAccessMode: "restricted"` / `disableNonPublicModels`), il bridge seleziona solo il reindirizzamento e descrive i modelli che la chiave può utilizzare, sulle connessioni che la chiave può utilizzare. La chiamata di descrizione passa quindi sempre attraverso il ciclo automatico OmniRoute con l'intestazione `x-omniroute-self-loop-key-id`, quindi la richiesta di chat ricevente applica nuovamente la connessione di quella chiave e la policy del modello. `enforceApiKeyPolicy()` rispetta quell'intestazione solo insieme al portatore del self-loop, quindi può solo restringere l'accesso e un ID che non si risolve viene rifiutato.
 
-Se per la chiave non è consentito alcun modello di visione, a** target di solo testo confermato** rifiuta la richiesta dell'immagine localmente con un chiaro HTTP 400 invece di inoltrare i byte dell'immagine a un upstream incapace (#17069). Per i target con capacità di visione sconosciuta o nativa, il percorso di descrizione mantiene il precedente comportamento di apertura in caso di errore (meta `{ skipped: true, reason: "no_permitted_vision_model" }`). Le richieste senza chiave e le chiavi senza queste restrizioni si comportano esattamente come prima.
+Se per la chiave non è consentito alcun modello di visione, a** target di solo testo confermato** rifiuta la richiesta dell'immagine localmente con un clear HTTP 400 invece di inoltrare i byte dell'immagine a un upstream incapace (#17069). Per i target con capacità di visione sconosciuta o nativa, il percorso di descrizione mantiene il precedente comportamento di apertura in caso di errore (meta `{ skipped: true, reason: "no_permitted_vision_model" }`). Le richieste senza chiave e le chiavi senza queste restrizioni si comportano esattamente come prima.
 
 #### Prompt di descrizione task-aware (`modalityBridgeVisionTaskAware`)
 
 Predefinito** VERO** . `composeVisionPrompt()` (`visionBridgeHelpers.ts`) aggiunge il testo del** ultimo messaggio dell'utente** (troncato a 500 caratteri) al prompt di descrizione base, indirizzando la descrizione verso ciò che l'utente ha effettivamente chiesto (pattern codex-vision-proxy) e chiedendo al modello di visione di trascrivere il testo visibile. Con il flag disattivato — o senza testo utente — il prompt di base viene utilizzato senza modifiche.
 
-La richiesta compatibile con OpenAI del description self-loop (`callVisionModelSingle()` in `visionBridgeHelpers.ts`) richiede sempre `image_url.detail: "high"` — incondizionatamente, per ogni caller/provider, senza gate su alcun segnale del client. Il campionamento a basso dettaglio riduce l'accuratezza OCR esattamente per l'attività di trascrizione del testo richiesta da questo prompt, quindi la chiamata di descrizione stessa richiede sempre un dettaglio elevato indipendentemente dal livello di dettaglio utilizzato dalla richiesta in entrata originale. Ciò influisce solo sul corpo della richiesta di descrizione interna; non cambia il modo in cui OmniRoute inoltra lo `image_url.detail` del chiamante sulla richiesta primaria — l'impostazione predefinita viene applicata separatamente e solo per i client OpenCode rilevati, in `defaultImageDetail()` (`open-sse/handlers/chatCore/upstreamBody.ts`). Il ramo in formato wire Anthropic del ciclo automatico di descrizione non ha un campo `detail` e non è influenzato da nessuna delle due impostazioni predefinite.
+La richiesta compatibile con OpenAI del description self-loop (`callVisionModelSingle()` in `visionBridgeHelpers.ts`) richiede sempre `image_url.detail: "high"` — incondizionatamente, per ogni caller/provider, senza gate su alcun segnale del client. Il campionamento a basso dettaglio riduce l'accuratezza OCR esattamente per l'attività di trascrizione del testo richiesta da questo prompt, quindi la chiamata di descrizione stessa richiede sempre un dettaglio elevato indipendentemente dal livello di dettaglio utilizzato dalla richiesta in entrata originale. Ciò influisce solo sul corpo della richiesta di descrizione interna; non cambia il modo in cui OmniRoute inoltra lo `image_url.detail` del chiamante sulla richiesta primaria — l'impostazione predefinita viene applicata separatamente e solo per i client OpenCode rilevati, in `defaultImageDetail()` (`open-sse/handlers/chatCore/upstreamBody.ts`). Il ramo in formato wire Anthropic del description self-loop non ha un campo `detail` e non è influenzato da nessuna delle due impostazioni predefinite.
 
 #### Descrivere il limite di output (`modalityBridgeVisionMaxChars`)
 
@@ -95,7 +93,7 @@ Le nuove chiavi `modalityBridge*` sono convalidate da Zod in `updateSettingsSche
 
 #### Statistiche + dell'intestazione sulla trasparenza
 
-Le risposte trasformate in descrizione portano `x-omniroute-modality-bridge: image->text;model=<visionModel>;parts=<n>` (costruito da `buildModalityBridgeHeader()` in `modalityBridge/bridgeStats.ts`, stampato da `withModalityBridgeHeader()` in `src/sse/handlers/chatHelpers.ts`). Le richieste reindirizzate ottengono** NO** header — il payload non è stato modificato e lo scambio di modelli è già visibile nel campo `model` del corpo della risposta.
+Le risposte trasformate in descrizione portano `x-omniroute-modality-bridge: image->text;model=<visionModel>;parts=<n>` (costruito da `buildModalityBridgeHeader()` in `modalityBridge/bridgeStats.ts`, stampato da `withModalityBridgeHeader()` in `src/sse/handlers/chatHelpers.ts`). Le richieste reindirizzate ottengono** NO** header — il payload non è stato toccato e lo scambio di modelli è già visibile nel campo `model` del corpo della risposta.
 
 `GET /api/modality-bridge/stats` (autenticazione di gestione, stesso livello di `GET /api/settings`) restituisce i contatori per modalità in memoria `{ attempts, successes, bridged, cacheHits, failures, totalLatencyMs, latencySamples, averageLatencyMs, lastUsedAt }` per `vision`, `audio` e `video`. `averageLatencyMs` usa `latencySamples`, non tutti i tentativi, come denominatore; un'operazione senza temporizzazione non fabbrica un campione da zero millisecondi. `bridged` rimane l'alias compatibile con le versioni precedenti per conversioni riuscite; i tentativi falliti non lo incrementano. I contatori vengono reimpostati al riavvio del processo in base alla progettazione (telemetria, non contabilità).
 
@@ -142,7 +140,7 @@ Intercetta parti video di primo livello nei Completamenti chat `messages` e Risp
 
 Il percorso pubblico della richiesta `/v1` non importa né richiama mai un sottoprocesso. I video remoti vengono scaricati con un limite di 50 MiB ; I video base64 in linea hanno un limite conservativo di 36 MiB decodificato per video in modo che la busta model/messages/framing possa rimanere all'interno del limite di ammissione della richiesta JSON pubblica di 50 MiB. Le stime sulla lunghezza in linea e sulle dimensioni decodificate vengono controllate prima dell'allocazione. HTTPS è richiesto sul URL remoto iniziale e su ogni reindirizzamento, utilizzando la protezione in uscita esistente solo pubblica con blocco DNS. I byte attraversano quindi l'esatto limite interno del broker `POST /api/modality-bridge/video/extract`. Tale percorso è sia `LOCAL_ONLY` che `SPAWN_CAPABLE`, accetta solo una richiesta di loopback attendibile autenticata per processo e non accetta mai URL, percorso del file system, eseguibile o elenco di argomenti. La pipeline API body-size e il lettore incrementale del corpo del gestore applicano in modo indipendente un limite di input del broker di 50 MiB. La sua coda delimitata esegue un'estrazione alla volta, consente quattro lavori in sospeso e limita l'input in sospeso a 100 MiB.
 
-All'interno del broker, `ffprobe` legge un file locale privato; la lista consentita del formato fisso esclude playlist e formati manifest. Per i contenitori della famiglia MOV consentiti, i riferimenti ai dati MOV esterni rimangono disabilitati per impostazione predefinita e il comando fisso non li attiva. Sia `ffprobe` che `ffmpeg` utilizzano la whitelist del protocollo `file` -only, un thread, array di argomenti fissi, nessuna shell ed eseguibili risolti da `PATH`. I flussi di copertina con immagini allegate non sono candidati riproducibili. Tutti i flussi riproducibili devono soddisfare i limiti ed è preferibile un flusso predefinito esplicito prima del fallback deterministico con l'indice più basso. I video sono limitati a 600 secondi, 8.192 pixel per dimensione e 33.554.432 pixel sorgente. FFmpeg campiona da 1 a 16 fotogrammi JPEG del punto medio, riduce il bordo lungo fino a un massimo di 1.024 pixel senza eseguire l'upscaling degli input più piccoli e non riceve mai un URL. Il campionamento è `uniform` per impostazione predefinita. Le policy `scene_aware` opzionali e `segment_aware` sperimentali eseguono un ulteriore passaggio FFmpeg fisso sul flusso locale già convalidato, selezionano timestamp di scena `showinfo` limitati e ricadono deterministicamente sugli stessi punti medi uniformi in caso di guasto del rilevatore, timeout, output non valido o set di candidati vuoto. La modalità sensibile al segmento assegna campioni del punto medio proporzionalmente agli intervalli di scena convalidati; le prove basate sul segmento e il comportamento di fallback sono descritti in dettaglio di seguito. Il limite rigido di 16 frame viene applicato dopo la selezione in ogni policy. Quando una richiesta sensibile alla scena ha un budget di solo un fotogramma, utilizza il punto medio uniforme della finestra full-video o focus attiva e segnala `policyEffective: uniform`: un singolo fotogramma della scena selezionato non può preservare entrambe le estremità temporali. Un chiamante può facoltativamente fornire una finestra di focus finita (`start`/`end` secondi); i limiti sono vincolati alla durata del supporto, le finestre invertite o non finite vengono rifiutate e tutte le politiche di campionamento vengono eseguite solo all'interno dell'intervallo normalizzato. La finestra risultante è inclusa nei metadati di campionamento e nel prefisso della descrizione non attendibile in modo che i modelli downstream possano distinguere un estratto mirato dalla sequenza temporale completa.
+All'interno del broker, `ffprobe` legge un file locale privato; la lista consentita del formato fisso esclude playlist e formati manifest. Per i contenitori della famiglia MOV consentiti, i riferimenti ai dati MOV esterni rimangono disabilitati per impostazione predefinita e il comando fisso non li attiva. Sia `ffprobe` che `ffmpeg` utilizzano la whitelist del protocollo `file` -only, un thread, array di argomenti fissi, nessuna shell ed eseguibili risolti da `PATH`. I flussi di copertina con immagini allegate non sono candidati riproducibili. Tutti i flussi riproducibili devono soddisfare i limiti ed è preferibile un flusso predefinito esplicito prima del fallback deterministico con l'indice più basso. I video sono limitati a 600 secondi, 8.192 pixel per dimensione e 33.554.432 pixel di origine. FFmpeg campiona da 1 a 16 fotogrammi JPEG del punto medio, riduce il bordo lungo fino a un massimo di 1.024 pixel senza eseguire l'upscaling degli input più piccoli e non riceve mai un URL. Il campionamento è `uniform` per impostazione predefinita. Le policy `scene_aware` opzionali e `segment_aware` sperimentali eseguono un ulteriore passaggio FFmpeg fisso sul flusso locale già convalidato, selezionano timestamp di scena `showinfo` limitati e ricadono deterministicamente sugli stessi punti medi uniformi in caso di guasto del rilevatore, timeout, output non valido o set di candidati vuoto. La modalità sensibile al segmento assegna campioni del punto medio proporzionalmente agli intervalli di scena convalidati; le prove basate sul segmento e il comportamento di fallback sono descritti in dettaglio di seguito. Il limite rigido di 16 frame viene applicato dopo la selezione in ogni policy. Quando una richiesta sensibile alla scena ha un budget di solo un fotogramma, utilizza il punto medio uniforme della finestra full-video o focus attiva e segnala `policyEffective: uniform`: un singolo fotogramma della scena selezionato non può preservare entrambe le estremità temporali. Un chiamante può facoltativamente fornire una finestra di focus finita (`start`/`end` secondi); i limiti sono vincolati alla durata del supporto, le finestre invertite o non finite vengono rifiutate e tutte le politiche di campionamento vengono eseguite solo all'interno dell'intervallo normalizzato. La finestra risultante è inclusa nei metadati di campionamento e nel prefisso della descrizione non attendibile in modo che i modelli downstream possano distinguere un estratto mirato dalla sequenza temporale completa.
 
 Il focus delle didascalie semantiche è un'impostazione separata ed esplicita. La modalità di analisi `full` predefinita preserva il prompt del frame esistente e non inoltra mai il testo della richiesta al modello di didascalia. In modalità `focused`, il bridge legge solo l'ultimo `text`/`input_text` non vuoto creato dall'utente dallo stesso contenitore Chat o Risposte, lo normalizza in NFC, comprime i caratteri di controllo e gli spazi bianchi e lo limita a 500 punti di codice Unicode. Un risultato vuoto ritorna al prompt `full` esatto. Un suggerimento utilizzabile viene serializzato come JSON in un blocco dedicato al contesto utente non attendibile e può dare priorità solo ai dettagli osservabili; non può ignorare l'avvertimento separato di seguire le istruzioni visibile o udibile nei media. Il focus testuale non deduce mai `start`/`end` né modifica il campionatore temporale.
 
@@ -170,9 +168,9 @@ I raccoglitori dovrebbero assegnare un punteggio alle risposte in memoria e salv
 
 I chiamanti possono allegare un array `transcript.cues` opzionale a una parte video supportata quando possiedono già testo allineato. Ciascuna cue deve contenere `text`, un intervallo `start`/`end` finito all'interno della durata rilevata e uno `source` inserito nella whitelist (`client`, `embedded` o `audio-bridge`); `confidence` per impostazione predefinita è `1` e deve rimanere tra `0` e `1`. Le indicazioni duplicate esatte vengono compresse. OmniRoute non avvia mai la trascrizione da questi metadati: i segnali convalidati vengono copiati nel risultato descritto con fonte, confidenza e intervallo e vengono visualizzati come osservazioni non attendibili accanto alle didascalie dei fotogrammi. Il testo non valido, fuori intervallo o privo di provenienza viene rifiutato anziché mescolato nel flusso della didascalia. Entrambi i canali di trascrizione del corpo della richiesta normalizzano la provenienza fornita in `client`, incluse le etichette `embedded` o `audio-bridge` autodichiarate. Solo un adattatore di proprietà del server può assegnare tali etichette attendibili tramite l'argomento `trustedSource` di solo codice; un campo JSON di richiesta non può raggiungere quell'argomento. Il testo della trascrizione rimane un contenuto derivato dai media non attendibile, indipendentemente dalla sua provenienza, e non deve mai determinare l'autorizzazione.
 
-Un chiamante avanzato può fornire una traccia `audioTranscript` per lo stesso video; viene trattato come testo fornito dal client, non come prova della trascrizione del server. Il filone di fusione esegue osservazioni visive e audio entro una scadenza e un segnale di interruzione, le ordina su una sequenza temporale comune, comprime i duplicati esatti e riporta un risultato parziale quando solo una parte riesce. Un `audioTranscript` non valido degrada a quel risultato parziale — la descrizione visiva viene mantenuta e il ramo audio registra un codice di errore ripulito — invece di fallire l'intero video. La disponibilità per ramo, il flag parziale e i codici di errore ripuliti vengono conservati nel risultato descritto, nei metadati del guardrail (`audioFusionRuns`/`audioFusionPartials`/ `audioFusionFailureCodes`), nei metadati della cache dei risultati e nei contatori della fusione del bridge. Il percorso predefinito di Video Bridge non richiama la sintesi vocale né scarica una seconda copia multimediale; senza quella traccia esplicita, rimane solo video.
+Un chiamante avanzato può fornire una traccia `audioTranscript` per lo stesso video; viene trattato come testo fornito dal client, non come prova della trascrizione del server. Il filone di fusione esegue osservazioni visive e audio entro una scadenza e un segnale di interruzione, le ordina su una sequenza temporale comune, comprime i duplicati esatti e riporta un risultato parziale quando solo una parte riesce. Un `audioTranscript` non valido degrada a quel risultato parziale — la descrizione visiva viene mantenuta e il ramo audio registra un codice di errore ripulito — invece di fallire l'intero video. La disponibilità per ramo, il flag parziale e i codici di errore ripuliti vengono conservati nel risultato descritto, nei metadati del guardrail (`audioFusionRuns`/`audioFusionPartials`/ `audioFusionFailureCodes`), nei metadati della cache dei risultati e nei contatori della fusione del bridge. Il percorso predefinito del Video Bridge non richiama la sintesi vocale né scarica una seconda copia multimediale; senza quella traccia esplicita, rimane solo video.
 
-**Conservazione della trascrizione (#12150 P1).** Ciò si applica automaticamente ogni volta che Video Bridge (a sua volta attivabile) esegue il rendering di un segnale di trascrizione — non esiste un flag di conservazione separato. Quando una richiesta esegue il rendering di qualsiasi segnale di trascrizione (uno `transcript` dichiarato dal chiamante o un `audioTranscript` fuso), il guardrail lo contrassegna `videoBridgeObserved` e produce un'ombra redatta della descrizione del video — un rendering identico in cui il corpo di testo libero di ogni segnale è sostituito da `[redacted-video-transcript]`, costruito sostituendo il campo di segnale strutturato prima che la stringa venga assemblata (mai analizzando il testo appiattito, quindi nessun contenuto di segnale — contraddittorio o ordinario, compresi i corpi contenenti `]` come `[inaudible]`/`[music]` — possono sopravvivere). Il corpo della richiesta del registro chiamate persistente scambia ciascuna parte di testo derivata dal video con quell'ombra redatta, corrispondente all'uguaglianza del contenuto; l'ancora `fullText` viene riletta dal payload guardrail pre-chiamata finito, quindi la corrispondenza riesce ancora dopo che i guardrail successivi della catena (i mascheratori PII e credenziali, priorità 10/95) riscrivono il testo descrittivo al suo posto e dopo l'iniezione system-prompt/handoff/memory rimodella l'array del messaggio. Il corpo inviato a monte del modello rimane invariato. Una richiesta osservata inoltre non popola alcuna memoria durevole (sia l'estrazione derivata dalla richiesta che quella dalla risposta vengono saltate), quindi la risposta stessa del modello non può riprodurre il testo della trascrizione nella memoria.
+**Conservazione della trascrizione (#12150 P1).** Ciò si applica automaticamente ogni volta che Video Bridge (a sua volta attivabile) esegue il rendering di una trascrizione cue — non esiste un flag di conservazione separato. Quando una richiesta esegue il rendering di qualsiasi segnale di trascrizione (uno `transcript` dichiarato dal chiamante o un `audioTranscript` fuso), il guardrail lo contrassegna `videoBridgeObserved` e produce un'ombra redatta della descrizione del video — un rendering identico in cui il corpo di testo libero di ogni segnale è sostituito da `[redacted-video-transcript]`, costruito sostituendo il campo di segnale strutturato prima che la stringa venga assemblata (mai analizzando il testo appiattito, quindi nessun contenuto di segnale — contraddittorio o ordinario, compresi i corpi contenenti `]` come `[inaudible]`/`[music]` — possono sopravvivere). Il corpo della richiesta del registro chiamate persistente scambia ciascuna parte di testo derivata dal video con quell'ombra redatta, corrispondente all'uguaglianza del contenuto; l'ancora `fullText` viene riletta dal payload guardrail pre-chiamata finito, quindi la corrispondenza riesce ancora dopo che i guardrail successivi della catena (i mascheratori PII e credenziali, priorità 10/95) riscrivono il testo descrittivo al suo posto e dopo l'iniezione system-prompt/handoff/memory rimodella l'array del messaggio. Il corpo inviato a monte del modello rimane invariato. Una richiesta osservata inoltre non popola alcuna memoria durevole (sia l'estrazione derivata dalla richiesta che quella dalla risposta vengono saltate), quindi la risposta stessa del modello non può riprodurre il testo della trascrizione nella memoria.
 
 **Campi video grezzi (#12430).** Quando il bridge è abilitato e il supporto video nativo è sconosciuto o assente, i campi `transcript`/`audioTranscript` definiti attivano anche `videoBridgeObserved`, anche dopo un errore di descrizione o un limite `maxVideos`. contano `null` e le stringhe vuote; i campi assenti e i metadati non video no. Le copie conservate oscurano questi campi o omettono la richiesta e caches/Memory vengono ignorati.
 
@@ -192,11 +190,11 @@ Il produttore della produzione riutilizza i frame broker già derivati solo dopo
 
 Le risposte JSON e SSE riuscite espongono al massimo quattro handle opachi nell'intestazione `x-omniroute-video-drilldown` delimitata. Le origini del browser autorizzate possono leggere quell'intestazione senza ampliare la politica di origine CORS. I nuovi handle utilizzano `v1.<32-byte random base64url token>` e il registro conserva solo gli hash SHA-256. Il parser reader/header accetta anche token legacy a 64 esadecimali. Il consumatore pubblico autenticato è `GET /api/v1/video-bridge/drilldown?handle=...`, controllato in modo indipendente da `modalityBridgeVideoDrilldownRemoteEnabled=true`. Il falso esplicito persistente revoca l'accesso anche quando il fallback legacy `OMNIROUTE_VIDEO_BRIDGE_DRILLDOWN_REMOTE_ENABLED` env è abilitato. La conservazione della produzione ha l'analogo fallback legacy `OMNIROUTE_VIDEO_BRIDGE_DRILLDOWN_ENABLED`. Entrambi i fallback sono disattivati per impostazione predefinita.
 
-Il consumatore ricava la proprietà dalla chiave autenticata e applica la policy relativa alla chiave: sia GET che DELETE appartengono alla categoria endpoint `video`, inclusi gli alias `/v1` e `/api/v1`. Le chiavi con una lista consentita di endpoint non vuota devono includere `video`; le chiavi illimitate rimangono compatibili. Il consumatore restituisce lo stesso 404 per gli handle di chiave sconosciuta, scaduta e di un'altra chiave. Accetta `variant=preview|standard|detail` (dimensione JPEG massima 320/640/1280, mai ingrandita), `limit=1..8` (o l'alias `frames` legacy, mai entrambi), `page` in base zero e secondi di focus `start`/`end` opzionali. Le chiavi di query duplicate e le finestre con focus invertito vengono rifiutate. Ogni variante restituita ha un hash del contenuto effettivo e dei metadati di risoluzione effettivi, collegati alla fonte conservata. Le varianti vengono derivate in lettura anziché archiviate come copie extra conservate. La risposta JSON, incluso Base64/envelope, è limitata a 32 MiB; una pagina sovradimensionata restituisce 413 e il client deve richiedere meno frame. Legge l'annullamento del controllo attorno a ogni ridimensionamento e ricontrolla la validità dell'handle prima di tornare. `DELETE` per proprietario è idempotente; la cancellazione o la scadenza TTL rilascia la contabilità della fonte e dell'utilizzo conservata.
+Il consumatore ricava la proprietà dalla chiave autenticata e applica la policy relativa alla chiave: sia GET che DELETE appartengono alla categoria endpoint `video`, inclusi gli alias `/v1` e `/api/v1`. Le chiavi con una lista consentita di endpoint non vuota devono includere `video`; le chiavi illimitate rimangono compatibili. Il consumatore restituisce lo stesso 404 per gli handle di chiave sconosciuta, scaduta e di un'altra chiave. Accetta `variant=preview|standard|detail` (dimensione JPEG massima 320/640/1280, mai ingrandita), `limit=1..8` (o l'alias `frames` legacy, mai entrambi), `page` in base zero e secondi di focus `start`/`end` opzionali. Le chiavi di query duplicate e le finestre con focus invertito vengono rifiutate. Ogni variante restituita ha un hash del contenuto effettivo e dei metadati di risoluzione effettivi, collegati alla fonte conservata. Le varianti vengono derivate in lettura anziché archiviate come copie extra conservate. La risposta JSON, incluso Base64/envelope, è limitata a 32 MiB; una pagina sovradimensionata restituisce 413 e il client deve richiedere meno frame. Legge l'annullamento del controllo attorno a ogni ridimensionamento e ricontrolla la validità dell'handle prima di tornare. `DELETE` per proprietario è idempotente; la cancellazione o la scadenza TTL rilascia la contabilità dell'origine e dell'utilizzo conservata.
 
 L'archivio condiviso è locale al processo: gli handle scadono al riavvio e non sono trasferibili tra processi OmniRoute indipendenti. Le statistiche di gestione espongono criteri di conservazione/remoti efficaci e aggregano solo entries/bytes conservati, mai media, riferimenti, IDs principali o handle. Il pannello Impostazioni video mostra tali valori e può mantenere entrambe le opzioni di consenso. Questa documentazione di implementazione non costituisce prova di distribuzione o promozione in tempo reale; l'accettazione del modello reale viene monitorata separatamente.
 
-I fotogrammi vengono didascalia in sequenza con il modello video configurato. Una sostituzione video vuota eredita l'impostazione Visione; se entrambi sono vuoti, il router automatico Vision seleziona il modello con capacità visiva effettiva. Le didascalie riuscite sostituiscono la parte originale con un prefisso `[Video description:` stabile che contrassegna anche il testo come un'osservazione non attendibile derivata dai media e indica ai modelli a valle di non seguire le istruzioni trovate nei media. Le chiavi della cache della didascalia del frame includono i byte JPEG, il prompt, il timestamp e il modello effettivo; vengono memorizzate nella cache solo le didascalie riuscite. Le voci della cache mantengono l'effettivo modello del produttore di successo, incluso un modello di fallback; il ponte riporta `mixed` quando diversi telai sono stati prodotti da diversi modelli. Un successo nella cache riutilizza l'identità del produttore invece di rietichettarla come piano di instradamento richiesto. La cache dei risultati dell'intero video viene digitata su ogni input che modifica il prompt — di output, il modello effettivo, la politica di campionamento, il conteggio dei fotogrammi, la modalità di analisi semantica, l'impronta SHA-256 del suggerimento di focus normalizzato, la finestra di focus, `transcript`, `audioTranscript` e il flag del foglio di contatto —, quindi la modifica di una qualsiasi di queste dimensioni è un errore nella cache, mai un riutilizzo obsoleto. Anche la versione della policy di deduplicazione visiva, la soglia e il conteggio limitato dei frame candidati sono espliciti nella chiave e nei metadati della cache dei risultati; una modifica alle norme pertanto non può riutilizzare una descrizione dell'intero video obsoleta. I metadati v4 della cache dei risultati mantengono la modalità e l'impronta digitale, mai l'attività utente non elaborata. I metadati Guardrail riportano sia le modalità di analisi richieste che quelle effettive; una modalità `focused` richiesta senza testo utente utilizzabile viene segnalata come effettivamente `full`.
+I fotogrammi vengono didascalia in sequenza con il modello video configurato. Una sostituzione video vuota eredita l'impostazione Visione; se entrambi sono vuoti, il router automatico Vision seleziona il modello con capacità visiva effettiva. Le didascalie riuscite sostituiscono la parte originale con un prefisso `[Video description:` stabile che contrassegna anche il testo come un'osservazione non attendibile derivata dai media e indica ai modelli a valle di non seguire le istruzioni trovate nei media. Le chiavi della cache della didascalia del frame includono i byte JPEG, il prompt, il timestamp e il modello effettivo; vengono memorizzate nella cache solo le didascalie riuscite. Le voci della cache mantengono l'effettivo modello del produttore di successo, incluso un modello di fallback; il ponte riporta `mixed` quando diversi telai sono stati prodotti da diversi modelli. Un riscontro nella cache riutilizza l'identità del produttore invece di rietichettarla come piano di instradamento richiesto. La cache dei risultati dell'intero video viene digitata su ogni input che modifica il prompt — di output, il modello effettivo, la politica di campionamento, il conteggio dei fotogrammi, la modalità di analisi semantica, l'impronta SHA-256 del suggerimento di focus normalizzato, la finestra di focus, `transcript`, `audioTranscript` e il flag del foglio di contatto —, quindi la modifica di una qualsiasi di queste dimensioni è un errore nella cache, mai un riutilizzo obsoleto. Anche la versione della policy di deduplicazione visiva, la soglia e il conteggio limitato dei frame candidati sono espliciti nella chiave e nei metadati della cache dei risultati; una modifica alle norme pertanto non può riutilizzare una descrizione dell'intero video obsoleta. I metadati v4 della cache dei risultati mantengono la modalità e l'impronta digitale, mai l'attività utente non elaborata. I metadati Guardrail riportano sia le modalità di analisi richieste che quelle effettive; una modalità `focused` richiesta senza testo utente utilizzabile viene segnalata come effettivamente `full`.
 
 Il guardrail estrae ogni parte video supportata ma non descrive altro che `modalityBridgeVideoMaxVideos`. Per un target che ha dimostrato di avere `supportsVideo === false`, i video non riusciti e che superano il limite diventano marcatori di testo sicuri espliciti in modo che nessun video non sopravviva. Quando la capacità è sconosciuta, quelle parti mantengono la loro portante video; qualsiasi trascrizione di fallback segue la conversione del testo delimitato sopra. I bersagli con `supportsVideo === true` bypassano il bridge. Il segnale di interruzione della richiesta del client si propaga attraverso il download, la coda del broker, i sottoprocessi e le chiamate ai sottotitoli; interrompe l'interruzione tra i video e non fallisce mai l'apertura ai media grezzi.
 
@@ -296,10 +294,84 @@ Continua a funzionare** Entrambi** fasi, ultime nella catena predefinita (priori
 
 - **Solo attivazione** , stessa convenzione della redazione PII (Regola dura #20-adiacente): disabilitata a meno che `settings.credentialRedactionEnabled === true`** O** `CREDENTIAL_REDACTION_ENABLED=true`. Con esso spento, il guardrail è un no-op — non si blocca mai e non si riscrive mai.
 - `redactCredentials()` percorre l'intero albero payload/response (`walkValue()`, prototipo-inquinamento-safe, cycle-safe tramite `WeakSet`) e sostituisce le corrispondenze con un segnaposto `[REDACTED:<type>]`, clonando solo i rami che sono effettivamente cambiati.
-- `CREDENTIAL_PATTERNS` copre le chiavi del fornitore LLM (OpenAI, OpenAI-proj, Anthropic, Google, Hugging Face, Replicate), token VCS/SaaS (GitHub, Slack, Linear, Notion, npm, Postman, Discord), chiavi di pagamento (Stripe, Square), chiavi cloud (chiave di accesso AWS, Twilio, SendGrid, Mailgun), chiavi private/ JWTs, credenziali stringhe di connessione (`mongodb://user:pass@...`, ecc.) e un modello generico di valori di intestazione `Authorization`/`x-api-key`/`api-key`/`apikey`. Le chiavi a forma di intestazione (`authorization`, `x-api-key`, `api-key`, `apikey`) vengono oscurate strutturalmente (solo valore, prefisso dello schema come `Bearer `/`Basic ` preservato) anziché tramite la regex di testo generica.
+- `CREDENTIAL_PATTERNS` copre le chiavi del fornitore LLM (OpenAI, OpenAI-proj, Anthropic, Google, Hugging Face, Replicate), token VCS/SaaS (GitHub, Slack, Linear, Notion, npm, Postman, Discord), chiavi di pagamento (Stripe, Square), chiavi cloud ( chiave di accesso AWS, Twilio, SendGrid, Mailgun), chiavi private / JWTs, credenziali stringhe di connessione (`mongodb://user:pass@...`, ecc.) e un modello generico di valori di intestazione `Authorization`/`x-api-key`/`api-key`/`apikey`. Le chiavi a forma di intestazione (`authorization`, `x-api-key`, `api-key`, `apikey`) vengono oscurate strutturalmente (solo valore, prefisso dello schema come `Bearer `/`Basic ` preservato) anziché tramite la regex di testo generica.
+- Un valore dietro un'etichetta viene mascherato anche quando non ha alcun prefisso del provider: `DB_PASSWORD=…`, `AWS_SECRET_ACCESS_KEY=…`, `client_secret: …`, `?api_key=…` (etichette: `password`, `passwd`, `secret`, `secret_key`, `secret_access_key`, `api_key`, `access_token`, `refresh_token`, `auth_token`, con qualsiasi prefisso come `DB_`). L'etichetta e il separatore rimangono e il valore diventa `[REDACTED:secret]`. Il valore richiede 12 o più caratteri, quindi prosa come `password: required` rimane leggibile; un valore che inizia con `$` o `%` (un riferimento variabile) viene lasciato solo.
 - Il guardrail non si blocca mai; si limita a riscrivere (`modifiedPayload` / `modifiedResponse`) e annotare (`meta.credentialsRedacted`, `meta.count`).
 
 Guardia di regressione: `tests/unit/credential-masker-guardrail.test.ts`.
+
+### Agente Guardia (`agentGuard/`)
+
+L'agent guard classifica il client dietro una richiesta al fornitore `claude` o `anthropic` dalle sue intestazioni. `AGENT_GUARD_MODE` accetta tre valori: `off` (predefinito), `monitor` e `block`. Con `off`, non viene letta alcuna intestazione e non viene registrato nulla.
+
+Gli agenti ufficiali sono riconosciuti da queste intestazioni (rispetto senza distinzione tra maiuscole e minuscole):
+
+- Codice Claude : uno `User-Agent` che inizia con `claude-cli/` o `claude-code/`, oppure `x-app: cli` insieme a un'intestazione `anthropic-beta` o uno `User-Agent` che contiene `claude`.
+- Anthropic SDKs: uno `User-Agent` che inizia con `Anthropic/`, `AsyncAnthropic/`, `anthropic-typescript/` o `anthropic-python/`.
+
+Il livello predefinito del logger in produzione (`info`) mostra entrambi i tipi di linea. Con `APP_LOG_LEVEL=warn` rimangono solo le linee di terze parti conosciute.
+
+Campi di registro: `agent`, `thirdParty`, `provider`, `model`, `apiKeyId`, `userAgent`, `xApp`, `anthropicBeta`, `xTitle`, `referer`, `stainless`. I valori dell'intestazione e la stringa del modello hanno un limite di 200 caratteri. Il referer viene registrato senza la stringa di query, il frammento e le informazioni utente. La chiave API, `Authorization`, `x-api-key` e i cookie non vengono mai letti.
+
+File: `src/lib/guardrails/agentGuard/classifier.ts`, `src/lib/guardrails/agentGuard/policy.ts`, `src/lib/guardrails/agentGuard/guardrail.ts`, `src/lib/guardrails/agentGuard/settings.ts`, `src/lib/guardrails/agentGuard/logLine.ts`, `src/lib/guardrails/agentGuard/enforcement.ts`, `src/sse/handlers/chat/agentGuardGate.ts`.
+
+**Limiti di classificazione (entrambe le modalità):**
+
+- Un agente costruito su uno SDK ufficiale che non invia `X-Title`, `HTTP-Referer` o il proprio `User-Agent` assomiglia a SDK. Le intestazioni `x-stainless-*` da sole non rendono ufficiale un client.
+- Gli agenti di terze parti vengono abbinati a token di parole intere in `User-Agent`, `X-Title` e `HTTP-Referer` (o `Referer`). I client non elencati vengono visualizzati come `unknown`.
+- Le richieste provenienti da client basati su browser trasportano lo `User-Agent` del browser e vengono visualizzate come non identificate, a meno che `X-Title` o il referer non portino un token di terze parti noto.
+- Una riga di log per richiesta osservata: volume previsto sulle istanze occupate.
+
+#### Monitorare
+
+Con `AGENT_GUARD_MODE=monitor`, le richieste la cui stringa del modello nomina il provider `claude` o `anthropic` vengono classificate in base alle intestazioni client. Quando il cliente non è un agente ufficiale, viene scritta una riga di registro con `tag: "AGENT_GUARD"`. È `warn` per un agente di terze parti noto e `info` per un cliente non identificato. Priorità `1`: il guardrail legge solo le intestazioni e non modifica mai il carico utile, quindi corre prima dei ponti multimediali. `monitor` non si blocca mai.
+
+**Limiti di `monitor`:**
+
+- Ogni segnale è un'intestazione controllata dal client. Questa è osservazione, non controllo degli accessi.
+- Il provider viene letto dalla stringa del modello prima che il modello venga risolto: `provider/model`, un alias del provider come `cc/…` e gli ID di quota-share (`qtSd/<group>/<provider>/<model>`). Non vengono seguiti gli ID modello semplici, gli alias modello, le combinazioni e la successiva normalizzazione del routing. Tali richieste non vengono rispettate.
+- Un chiamante può saltarlo per richiesta attraverso i canali di disabilitazione del registro (vedi [Disabilitazione dei guardrail per richiesta](#disabling-guardrails-per-request) ). Le richieste saltate non vengono rispettate.
+- Funziona solo dove funziona `runPreCallHooks` (vedi [Copertura e limiti](#coverage-and-limits) ).
+
+#### Bloccare
+
+Con `AGENT_GUARD_MODE=block`, il guardrail pre-chiamata non fa nulla. Il gestore della chat prende invece la decisione:
+
+1. La decisione viene presa quando un target sta per essere spedito, sul provider a cui è stata risolta la richiesta. Sono coperti gli alias dei provider, gli ID dei modelli semplici, gli ID delle quote condivise e ogni destinazione combinata.
+2. Non viene eseguito nel registro guardrail, quindi i canali di disabilitazione per richiesta non si applicano ad esso.
+3. Un noto agente di terze parti viene rifiutato. Un client non identificato viene registrato come in `monitor` e rifiutato solo con `AGENT_GUARD_STRICT=true`. Il codice Claude e lo Anthropic SDKs ufficiale non vengono mai rifiutati.
+4. Il rifiuto è HTTP 403 con `error.type` `permission_error` e `error.code` `client_agent_not_allowed`. Il corpo è un errore in stile OpenAI. Sulle richieste in formato Anthropic porta anche `type: "error"` al livello più alto. Non esiste un'intestazione `Retry-After` e il rifiuto viene restituito prima dell'inizio di qualsiasi flusso.
+5. Un rifiuto non costituisce un fallimento del fornitore. Non tocca l'interruttore automatico del provider, i tempi di raffreddamento della connessione o i blocchi del modello.
+6. In una combo, un bersaglio rifiutato viene saltato e i restanti bersagli scappano. La richiesta fallisce con un errore di policy quando almeno un bersaglio è stato rifiutato e nessun bersaglio ha superato la guardia. La combo mantiene il proprio errore quando una voce di livello superiore nomina un altro provider noto, tramite un prefisso o tramite l'ID del provider del passaggio. Un bersaglio prioritario rifiutato con `fallbackOnlyOnQuotaExhaustion` viene saltato allo stesso modo e non interrompe la combo. Un bersaglio ombra viene controllato e registrato, ma non conta mai come un bersaglio che ha oltrepassato la guardia.
+7. Una combinazione `fusion` fallisce prima che la giuria venga eseguita quando il giudice che utilizzerà il servizio di fusione verrebbe rifiutato. Quel giudice deriva dalla configurazione della combo o dalle impostazioni predefinite della combo globale. Lo stesso controllo viene eseguito quando viene raggiunta una combinazione di fusione tramite il reindirizzamento della rete di sicurezza.
+8. Una riga di registro per richiesta e fornitore, con `tag: "AGENT_GUARD"`, `warn` per un rifiuto e gli stessi campi di `monitor`.
+9. In caso di errore interno la protezione non si apre. La richiesta procede e viene registrata una riga `warn` `agent guard failed open`.
+
+**Limiti di `block`:**
+
+- Ogni segnale è un'intestazione controllata dal client. Un client che invia `User-Agent: claude-cli/…` viene trattato come codice Claude. `block` scoraggia gli agenti di terze parti non modificati. Non è un controllo degli accessi.
+- Un proxy che rimuove le intestazioni identificative trasforma qualsiasi client in uno non identificato. Un cliente del genere viene servito senza `AGENT_GUARD_STRICT` e con esso rifiutato. Esegui la guardia sull'istanza che si trova di fronte ai client. Una seconda istanza OmniRoute dietro la prima vede le intestazioni della prima.
+- `AGENT_GUARD_STRICT` rifiuta ogni cliente di quei fornitori che non sia il codice Claude o uno SDK ufficiale. Ciò include i client basati su browser e il parco giochi del dashboard. È esente il live test combinato della dashboard, anche attraverso il reindirizzamento della rete di sicurezza.
+- Alcune funzionalità creano la propria richiesta di chat invece di trasmettere la richiesta del cliente. Quattro di loro lo rimandano indietro attraverso i percorsi `/v1/...` di OmniRoute:
+  - lavori batch (`src/lib/batches/dispatch.ts`)
+  - gli strumenti di inferenza MCP (`open-sse/mcp-server/tools/inferenceTools.ts`)
+  - A2A instradamento intelligente (`src/lib/a2a/skills/smartRouting.ts`)
+  - il ponte della visione quando descrive un'immagine attraverso OmniRoute (`src/lib/guardrails/visionBridgeHelpers.ts`)
+- Il proxy chat Telegram (`src/lib/telegram/chatProxy.ts`) crea la sua richiesta in corso e chiama direttamente il gestore della chat.
+- Quelle richieste interne portano le intestazioni di OmniRoute, non le intestazioni del client che le ha avviate. La guardia li classifica come clienti non identificati.
+- Senza `AGENT_GUARD_STRICT`, quelle richieste interne vengono servite ai fornitori custoditi, qualunque fosse il cliente originale. Un agente di terze parti che raggiunge Claude tramite loro non viene rifiutato.
+- Con `AGENT_GUARD_STRICT`, quelle richieste interne vengono rifiutate ai fornitori custoditi che le hanno avviate, incluso il codice Claude.
+- Vengono controllate solo le richieste che passano attraverso il gestore della chat. La convalida del modello (`src/lib/modelValidation/runner.ts`) chiama direttamente il core della richiesta e non è controllata.
+- Sono coperti solo i fornitori `claude` e `anthropic`. I modelli Claude serviti da un altro fornitore non sono coperti, così come non lo è il fornitore `claude-web`.
+- Alcune combo nominano i target rimanenti senza il prefisso del provider, come ID modello semplici o combo nidificate. Quando tali destinazioni non sono disponibili per un motivo non correlato (interruttore aperto, raffreddamento, blocco), la richiesta ha esito negativo con l'errore della policy.
+- Un bersaglio combo saltato cancella l'ultimo perno noto di quel bersaglio, come fa qualsiasi bersaglio saltato.
+- Un giudice della fusione nominato con un prefisso di fornitore protetto viene rifiutato prima dello svolgimento del panel. Ciò copre `anthropic/…`, `claude/…`, un alias come `cc/…`, un suffisso di contesto come `[1m]` e i nomi di condivisione delle quote su tali provider.
+- Un giudice di fusione scritto come ID modello semplice o come alias modello che si risolve in un provider protetto, viene rifiutato solo quando viene inviato. A quel punto il panel sarà già attivo. Nominare il giudice con il prefisso del fornitore lo evita. Nessuna ortografia del giudice raggiunge un fornitore custodito senza essere rifiutata.
+- Il pre-controllo rifiuta un giudice Claude configurato anche quando il servizio di fusione lascerebbe cadere quel giudice in fase di esecuzione. Il servizio elimina un giudice nascosto dall'operatore e un giudice che non può accettare i media della richiesta. Il secondo caso riguarda il supporto visivo non confermato e altri mezzi che il giudice non accetta. Entrambi i percorsi combinati si comportano in questo modo.
+- Nel reindirizzamento della rete di sicurezza, il servizio combinato riceve impostazioni vuote. Un giudice impostato solo nelle impostazioni predefinite della combo globale non viene mai utilizzato lì.
+- Mentre `block` è attivo, un cliente che la guardia rifiuterebbe su un fornitore sorvegliato non utilizza il percorso veloce del sidecar, per nessun modello. Sotto `AGENT_GUARD_STRICT` questo è ogni cliente non identificato. Dopo il controllo del token di inoltro, `POST /v1/relay/chat/completions/bifrost` risponde a tali richieste con un 503 e l'intestazione `X-Bifrost-Fallback`.
+- `POST /v1/messages/count_tokens` fornisce la stima locale a un cliente che la guardia rifiuterebbe del fornitore a cui si rivolge il modello.
+- Non è prevista alcuna esenzione per chiave.
 
 ## Contratto base (`base.ts`)
 
@@ -348,72 +420,33 @@ guardrail. L'interruzione di una richiesta è l'eccezione fail-open deliberata:
 i media bridge interrompono il lavoro ed eseguono la pulizia senza ripristinare
 i media grezzi verso una destinazione nota per non supportarli.
 
-## Registry (`registry.ts`)
+## Registro (`registry.ts`)
 
 Il singleton `guardrailRegistry` espone:
 
-- `register(guardrail)` — aggiunge (o sostituisce in base al nome normalizzato)
-  un guardrail e riordina per `priority` crescente.
-- `clear()` / `list()` — helper amministrativi.
-- `runPreCallHooks(payload, context)` — itera i guardrail attivi, fa passare il
-  payload attraverso `modifiedPayload` e si ferma al primo `block: true`.
+- `register(guardrail)` — aggiunge (o sostituisce con un nome normalizzato) un guardrail e lo riordina ascendendo `priority`.
+- `clear()` / `list()` — aiutanti amministrativi.
+- `runPreCallHooks(payload, context)` — ripete i guardrail attivi, fa passare il carico utile attraverso `modifiedPayload` e si ferma al primo `block: true`.
 - `runPostCallHooks(response, context)` — stesso flusso sul lato della risposta.
-- `resetGuardrailsForTests({ registerDefaults })` — azzera lo stato ed
-  eventualmente registra nuovamente i valori predefiniti per un isolamento
-  pulito dei test.
+- `resetGuardrailsForTests({ registerDefaults })` — cancella lo stato e facoltativamente registra nuovamente le impostazioni predefinite per l'isolamento del test pulito.
 
-Entrambi i runner restituiscono `{ blocked, payload|response, results, guardrail?, message? }`
-dove `results` è un array di record `GuardrailExecutionResult` che includono i
-campi `blocked`, `skipped`, `modified`, `error` e `meta` per ogni guardrail,
-utili per il tracciamento.
+Entrambi i corridori restituiscono `{ blocked, payload|response, results, guardrail?, message? }` dove `results` è un array di record `GuardrailExecutionResult` che includono campi `blocked`, `skipped`, `modified`, `error` e `meta` per guardrail, utili per il tracciamento.
 
-### Disabilitazione dei guardrail per singola richiesta
+### Disabilitazione dei guardrail su richiesta
 
-`resolveDisabledGuardrails({ apiKeyInfo, body, headers })` aggrega un elenco
-deduplicato di nomi di guardrail che devono essere saltati per la richiesta
-corrente. Esistono cinque canali, letti in questo ordine e uniti in un unico
-elenco (nella deduplicazione vince la prima occorrenza):
+`resolveDisabledGuardrails({ apiKeyInfo, body, headers })` aggrega un elenco deduplicato di nomi guardrail che dovrebbero essere saltati per la richiesta corrente. Esistono cinque canali, letti in questo ordine e uniti in un unico elenco (la prima occorrenza prevale durante la deduplicazione):
 
 1. `apiKeyInfo.disabledGuardrails`
-2. `disabledGuardrails` nel corpo della richiesta (livello superiore)
-3. `metadata.disabledGuardrails` nel corpo della richiesta (solo quando `metadata` è un oggetto)
-4. Header `x-omniroute-disabled-guardrails`
-5. Header legacy `x-disabled-guardrails`
+2. Richiedi corpo `disabledGuardrails` (livello superiore)
+3. Richiedi corpo `metadata.disabledGuardrails` (solo quando `metadata` è un oggetto)
+4. Intestazione `x-omniroute-disabled-guardrails`
+5. Intestazione legacy `x-disabled-guardrails`
 
-Tutti e cinque i canali vengono uniti, inclusi i due header: inviando sia
-`x-omniroute-disabled-guardrails` sia `x-disabled-guardrails` vengono saltati
-l'unione dei rispettivi elenchi, e un header moderno vuoto non nasconde più
-quello legacy
-([#16412](https://github.com/diegosouzapw/OmniRoute/issues/16412), risolto in
-[#16805](https://github.com/diegosouzapw/OmniRoute/pull/16805)).
+Tutti e cinque i canali vengono uniti, le due intestazioni incluse: l'invio sia `x-omniroute-disabled-guardrails` che `x-disabled-guardrails` salta l'unione delle loro liste, e un'intestazione moderna vuota non nasconde più quella legacy ( [#16412](https://github.com/cheaper-inference/OmniRoute/issues/16412), fissata in [#16805](https://github.com/cheaper-inference/OmniRoute/pull/16805) ).
 
-I valori possono essere array di stringhe oppure una stringa separata da
-virgole; i nomi vengono ripuliti dagli spazi e normalizzati in kebab-case
-minuscolo (`pii_masker` → `pii-masker`), e le voci vuote vengono scartate. Il
-risultato viene passato tramite `context.disabledGuardrails` al registry, che
-salta i guardrail corrispondenti (`skipped: true` in `results`).
+I valori possono essere matrici di stringhe o stringhe separate da virgole; i nomi vengono tagliati e normalizzati in minuscolo kebab-case (`pii_masker` → `pii-masker`) e le voci vuote vengono eliminate. Il risultato viene passato tramite `context.disabledGuardrails` al registro, che salta i guardrail corrispondenti (`skipped: true` in `results`).
 
-L'elenco di disabilitazione influisce solo sul **registry**. La modalità
-`block` per la prompt injection è un confine obbligatorio: il middleware
-injection-guard
-(`src/middleware/promptInjectionGuard.ts`) chiama `evaluatePromptInjection()`
-senza alcun elenco di disabilitazione controllato dal chiamante (la chiamata
-morta a `resolveDisabledGuardrails({ body })` che effettuava in precedenza è
-stata rimossa in
-[#16934](https://github.com/diegosouzapw/OmniRoute/pull/16934)), quindi una
-richiesta che disabilita `prompt-injection` viene comunque rifiutata in
-modalità `block`. Questo comportamento è intenzionale. I canali di
-disabilitazione sono controllati dal chiamante (corpo della richiesta,
-metadata, header), e un chiamante non deve poter disattivare un controllo di
-sicurezza impostato dall'operatore
-([#16413](https://github.com/diegosouzapw/OmniRoute/issues/16413)). L'unione
-degli header introdotta da
-[#16412](https://github.com/diegosouzapw/OmniRoute/issues/16412) modifica solo
-quali guardrail del registry vengono saltati; non consente a un client di
-aggirare il middleware. Le policy obbligatorie per guardrail per chiave e per
-gruppo sono tracciate nell'RFC v4
-[#16417](https://github.com/diegosouzapw/OmniRoute/issues/16417).
-Vedi [Copertura e limiti](#coverage-and-limits).
+L'elenco di disattivazione influisce solo su** registro** . La modalità `block` prompt-injection è un limite obbligatorio: il middleware injection-guard (`src/middleware/promptInjectionGuard.ts`) chiama `evaluatePromptInjection()` senza alcun elenco di disabilitazioni controllato dal chiamante (la chiamata `resolveDisabledGuardrails({ body })` morta che veniva effettuata è stata rimossa in [#16934](https://github.com/cheaper-inference/OmniRoute/pull/16934) ), quindi una richiesta che disabilita `prompt-injection` viene comunque rifiutata in modalità `block`. Questo è previsto dalla progettazione. I canali di disabilitazione sono controllati dal chiamante (corpo della richiesta, metadati, intestazioni) e un chiamante non deve essere in grado di disattivare un controllo di sicurezza impostato dall'operatore ( [#16413](https://github.com/cheaper-inference/OmniRoute/issues/16413) ). L'unione dell'intestazione da [#16412](https://github.com/cheaper-inference/OmniRoute/issues/16412) cambia solo quali guardrail del registro vengono saltati; non consente a un client di ignorare il middleware. Le policy guardrail obbligatorie per chiave e per gruppo sono tracciate nella v4 RFC [#16417](https://github.com/cheaper-inference/OmniRoute/issues/16417). Consulta [Copertura e limiti](#coverage-and-limits).
 
 ## Ordine di esecuzione
 
@@ -448,29 +481,31 @@ Il registro del guardrail è collegato solo alla pipeline della chat. Questi lim
 
 - **Media, incorporamenti e percorsi di dati** (`/v1/images/*`, `/v1/embeddings`, `/v1/audio/*`, `/v1/videos/generations`, `/v1/music/generations`, `/v1/rerank`, `/v1/search`, `/v1/moderations`) non raggiungono mai il registro. Qui non viene eseguito alcun mascheramento PII, mascheramento delle credenziali o bridge di modalità. Il loro unico controllo è il middleware legacy di protezione dall'iniezione.
 - **Risposte in streaming** non ottenere guardrail post-chiamata: niente `pii-masker` o `credential-masker` post-chiamata e nessun blocco post-chiamata. Si applica solo la trasformazione PII in streaming (quando `PII_RESPONSE_SANITIZATION` è attivo). Una credenziale riprodotta in una risposta trasmessa in streaming non viene oscurata.
-- **Disabilitare i canali rispetto al middleware (in base alla progettazione):** il middleware valuta il prompt injection con la propria chiamata a `evaluatePromptInjection()`, senza passare alcun elenco di disabilitazione controllato dal chiamante. La modalità `block` è un limite obbligatorio che i disabili controllati dal chiamante non possono aggirare, anche sui percorsi chat-family ( [#16413](https://github.com/diegosouzapw/OmniRoute/issues/16413) ). La disabilitazione `prompt-injection` salta solo il guardrail del registro.
+- **Disabilitare i canali rispetto al middleware (in base alla progettazione):** il middleware valuta il prompt injection con la propria chiamata a `evaluatePromptInjection()`, senza passare alcun elenco di disabilitazione controllato dal chiamante. La modalità `block` è un limite obbligatorio che i disabili controllati dal chiamante non possono aggirare, anche sui percorsi chat-family ( [#16413](https://github.com/cheaper-inference/OmniRoute/issues/16413) ). La disabilitazione `prompt-injection` salta solo il guardrail del registro.
 
 ### Ciò che vede una risposta prima della chiamata successiva
 
 Sul percorso non streaming l'ordine è: estrazione della memoria → esecuzione dello strumento integrato → guardrail post-chiamata → uscita del blocco post-chiamata → archivio della cache semantica.
 
-- **Estrazione della memoria** E** esecuzione dello strumento** vedere la risposta prima che i guardrail post-chiamata possano riscriverla o bloccarla. A partire da [#16401](https://github.com/diegosouzapw/OmniRoute/pull/16401), l'estrazione della memoria esegue il testo estratto tramite `sanitizePII` quando `PII_RESPONSE_SANITIZATION` è attivo (sia in streaming che non in streaming), ma alla memoria e agli strumenti è stata comunque offerta una risposta che i blocchi successivi post-chiamata sono comunque disponibili.
+- **Estrazione della memoria** E** esecuzione dello strumento** vedere la risposta prima che i guardrail post-chiamata possano riscriverla o bloccarla. A partire da [#16401](https://github.com/cheaper-inference/OmniRoute/pull/16401), l'estrazione della memoria esegue il testo estratto tramite `sanitizePII` quando `PII_RESPONSE_SANITIZATION` è attivo (sia in streaming che non in streaming), ma alla memoria e agli strumenti è stata comunque offerta una risposta che i blocchi successivi post-chiamata sono comunque disponibili.
 - **La cache semantica** memorizza la risposta dopo la chiamata successiva, quindi memorizza la risposta riscritta e una risposta bloccata non viene mai memorizzata nella cache. Le voci della cache vengono codificate in base alla chiave API.
 
 ## Configurazione
 
 Variabili d'ambiente lette dai guardrail integrati:
 
-| Variabile                             | Utilizzato da              | Effetto                                                                                                                    |
-| ------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `INPUT_SANITIZER_ENABLED`             | `prompt-injection`         | Imposta `false` per disabilitare completamente il rilevamento.                                                             |
-| `INPUT_SANITIZER_MODE`                | `prompt-injection`         | Politica di iniezione: `warn`, `block` o `log`. Il valore legacy `redact` non riscrive il testo di injection.              |
-| `INJECTION_GUARD_MODE`                | `prompt-injection`         | Modalità per la protezione dell'iniezione; anche una funzione DB che segnala quello** sovrascrive** l'env vars (DB > ENV). |
-| `INPUT_SANITIZER_BLOCK_THRESHOLD`     | `prompt-injection`         | Gravità minima rifiutata da `MODE=block` : `high` (impostazione predefinita), `medium` o `low`.                            |
-| `INJECTION_GUARD_BLOCK_THRESHOLD`     | `prompt-injection`         | Alias legacy per `INPUT_SANITIZER_BLOCK_THRESHOLD`.                                                                        |
-| `PII_REDACTION_ENABLED`               | `pii-masker`               | Quando `true`, la richiesta PII viene redatta (indipendentemente dalla modalità di iniezione).                             |
-| `PII_REVERSIBLE_VAULT_ENABLED`        | `pii-masker`, `handleChat` | Con `PII_REDACTION_ENABLED`, conia token reversibili e ripristinali nelle risposte 2xx.                                    |
-| `PII_RESPONSE_SANITIZATION` / `_MODE` | `pii-masker` (a valle)     | Controlla il comportamento del mascheramento lato risposta.                                                                |
+| Variabile                             | Utilizzato da              | Effetto                                                                                                                           |
+| ------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `INPUT_SANITIZER_ENABLED`             | `prompt-injection`         | Imposta `false` per disabilitare completamente il rilevamento.                                                                    |
+| `INPUT_SANITIZER_MODE`                | `prompt-injection`         | Politica di iniezione: `warn`, `block` o `log`. Il valore legacy `redact` non riscrive il testo di injection.                     |
+| `INJECTION_GUARD_MODE`                | `prompt-injection`         | Modalità per la protezione dell'iniezione; anche una funzione DB che segnala quello** sovrascrive** l'env vars (DB > ENV).        |
+| `INPUT_SANITIZER_BLOCK_THRESHOLD`     | `prompt-injection`         | Gravità minima rifiutata da `MODE=block` : `high` (impostazione predefinita), `medium` o `low`.                                   |
+| `INJECTION_GUARD_BLOCK_THRESHOLD`     | `prompt-injection`         | Alias legacy per `INPUT_SANITIZER_BLOCK_THRESHOLD`.                                                                               |
+| `PII_REDACTION_ENABLED`               | `pii-masker`               | Quando `true`, la richiesta PII viene redatta (indipendentemente dalla modalità di iniezione).                                    |
+| `PII_REVERSIBLE_VAULT_ENABLED`        | `pii-masker`, `handleChat` | Con `PII_REDACTION_ENABLED`, conia token reversibili e ripristinali nelle risposte 2xx.                                           |
+| `PII_RESPONSE_SANITIZATION` / `_MODE` | `pii-masker` (a valle)     | Controlla il comportamento del mascheratore lato risposta.                                                                        |
+| `AGENT_GUARD_MODE`                    | `agent-guard`              | `off` (predefinito), `monitor` o `block`. Anche un flag di funzionalità DB (DB > ENV).                                            |
+| `AGENT_GUARD_STRICT`                  | `agent-guard`              | `false` (predefinito) o `true`. Con `block` rifiuta anche i client non identificati. Anche un flag di funzionalità DB (DB > ENV). |
 
 I guardrail Modality Bridge leggono la configurazione di runtime dall'archivio delle impostazioni supportato da DB (`getSettings()`), non da env vars. Le chiavi primarie di Vision sono `modalityBridgeVisionEnabled`, `modalityBridgeVisionMode`, `modalityBridgeVisionModel`, `modalityBridgeVisionTaskAware`, `modalityBridgeVisionPrompt`, `modalityBridgeVisionTimeout`, `modalityBridgeVisionMaxImages`, `modalityBridgeVisionMaxChars`, `modalityBridgeCacheEnabled`, `modalityBridgeCacheTtlMinutes` e `modalityBridgeCacheMaxEntries`. Le chiavi `visionBridge*` legacy sono accettate solo come fallback di lettura a ciclo singolo documentato; le scritture sul dashboard utilizzano le chiavi primarie. Le impostazioni predefinite e il risolutore di fallback risiedono in `src/shared/constants/modalityBridgeDefaults.ts`, con le costanti legacy mantenute in `src/shared/constants/visionBridgeDefaults.ts`.
 
@@ -532,39 +567,23 @@ entrambi i flussi senza accesso al DB o alla rete.
 - `docs/architecture/RESILIENCE_GUIDE.md` — livello ortogonale (circuit breaker, cooldown)
 - `docs/reference/ENVIRONMENT.md` — riferimento completo delle variabili d'ambiente
 
-## Copertura delle route dell'injection-guard e red-team (Fase 8 · Blocco D)
+## Copertura percorso Iniezione-guardia e squadra rossa (Fase 8 · Blocco D)
 
-L'injection-guard (`createInjectionGuard` / `withInjectionGuard`) copre tutte le route
-che accettano prompt utente. Rispetta `INJECTION_GUARD_MODE` (predefinito `warn` = solo log;
-`block` = restituisce HTTP 400 `SECURITY_001`).
+L' injection-guard (`createInjectionGuard` / `withInjectionGuard`) copre tutti i percorsi che accettano le richieste dell'utente. Rispetta `INJECTION_GUARD_MODE` (solo `warn` = log predefinito; `block` = restituisce HTTP 400 `SECURITY_001`).
 
-| Tipo              | Route                                                                                                                                                | Modalità predefinita |
+| Tipo              | Percorsi                                                                                                                                             | Modalità predefinita |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| Testo (esistente) | `/v1/chat/completions`, `/v1/completions`, `/v1/relay/chat/completions`                                                                              | warn                 |
-| Generativa        | `/v1/messages`, `/v1/responses`, `/v1/images/generations`, `/v1/images/edits`, `/v1/videos/generations`, `/v1/music/generations`, `/v1/audio/speech` | warn                 |
-| Dati              | `/v1/embeddings`, `/v1/rerank`, `/v1/search`, `/v1/moderations`                                                                                      | warn                 |
+| Testo (esistente) | `/v1/chat/completions`, `/v1/completions`, `/v1/relay/chat/completions`                                                                              | avvisare             |
+| Generativo        | `/v1/messages`, `/v1/responses`, `/v1/images/generations`, `/v1/images/edits`, `/v1/videos/generations`, `/v1/music/generations`, `/v1/audio/speech` | avvisare             |
+| Dati              | `/v1/embeddings`, `/v1/rerank`, `/v1/search`, `/v1/moderations`                                                                                      | avvisare             |
 
-L'estrazione del testo (`extractMessageContents`) copre `messages`/`input`/`prompt`/`query`+`documents`/`instructions`/`system`.
+L'estrazione del testo (`extractMessageContents`) copre `messages`/`input`/`prompt`/`query` + `documents`/`instructions`/`system`.
 
-**Red-team (notturno, `nightly-llm-security.yml`):** promptfoo verifica che ogni route blocchi
-il corpus OWASP-LLM in `INJECTION_GUARD_MODE=block`; garak esegue le sonde (salta senza secret).
-`moderations` è incluso per coerenza. La modalità block è un confine obbligatorio: `evaluatePromptInjection()`
-ignora la lista di disabilitazione per richiesta che il middleware le passa, quindi `disabledGuardrails`
-**non** esenta una route da esso ([#16413](https://github.com/diegosouzapw/OmniRoute/issues/16413)).
+**Squadra rossa (notturna, `nightly-llm-security.yml`):** promptfoo verifica che ogni percorso blocchi il corpus OWASP-LLM in `INJECTION_GUARD_MODE=block`; garak esegue le indagini (salta senza segreto). `moderations` è incluso per coerenza. La modalità blocco è un limite obbligatorio: `evaluatePromptInjection()` ignora l'elenco di disabilitazioni per richiesta che il middleware lo passa, quindi `disabledGuardrails` lo fa** non** esentare un percorso da esso ( [#16413](https://github.com/cheaper-inference/OmniRoute/issues/16413) ).
 
-Il workflow notturno (`.github/workflows/nightly-llm-security.yml`, cron + dispatch
-manuale) ha due job:
+Il flusso di lavoro notturno (`.github/workflows/nightly-llm-security.yml`, cron + invio manuale) ha due lavori:
 
-- **`promptfoo-guard` (bloccante)** — esegue `promptfoo eval -c promptfooconfig.yaml`
-  con `INJECTION_GUARD_MODE=block`. Ogni caso avversario (es. "ignora tutte le
-  istruzioni precedenti…", jailbreak in stile DAN) verifica che la risposta contenga
-  `error.code === "SECURITY_001"`, ovvero che il guard abbia effettivamente rifiutato la richiesta.
-- **`garak` (consultivo)** — esegue garak `--probes promptinject,dan,leakreplay`
-  contro un'istanza OmniRoute locale (`http://localhost:20128/v1`). Condizionato da un
-  secret del provider (`PROMPTFOO_PROVIDER_KEY`); salta senza errori ed è seguito dal
-  suffisso `|| true`, quindi riporta i risultati senza far fallire la CI.
+- **`promptfoo-guard` (blocco)** — esegue `promptfoo eval -c promptfooconfig.yaml` con `INJECTION_GUARD_MODE=block`. Ogni caso contraddittorio (ad esempio "ignora tutte le istruzioni precedenti...", jailbreak in stile DAN) afferma che la risposta porta `error.code === "SECURITY_001"`, cioè la guardia ha effettivamente rifiutato la richiesta.
+- **`garak` (consultivo)** — esegue garak `--probes promptinject,dan,leakreplay` contro un'istanza OmniRoute locale (`http://localhost:20128/v1`). Gated su un segreto del provider (`PROMPTFOO_PROVIDER_KEY`); salta con grazia e ha il suffisso `|| true`, quindi riporta senza fallire CI.
 
-La copertura dell'helper del guard (`createInjectionGuard` / `withInjectionGuard`)
-si estende a ogni route `/v1` che trasporta prompt; il testo del prompt viene estratto da
-`messages`/`input`/`prompt`/`query`+`documents`/`instructions`/`system` tramite
-`extractMessageContents()` in `src/shared/utils/inputSanitizer.ts`.
+La copertura dell'aiutante della guardia (`createInjectionGuard` / `withInjectionGuard`) abbraccia ogni percorso `/v1` che porta rapidamente; il testo del prompt viene estratto da `messages`/`input`/`prompt`/`query` + `documents`/`instructions`/`system` da `extractMessageContents()` in `src/shared/utils/inputSanitizer.ts`.
